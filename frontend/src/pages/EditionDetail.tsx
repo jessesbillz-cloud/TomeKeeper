@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
+import { BTN_PRIMARY, BTN_SECONDARY, FIELD } from "../ui/Card";
 
 import { NotifyToggle } from "../components/NotifyToggle";
 import { pacificDay } from "../lib/alerts";
@@ -23,17 +24,16 @@ const STATUS_OPTIONS: LibraryStatus[] = [
 ];
 
 const STATUS_CHIP: Record<LibraryStatus, string> = {
-  upcoming: "bg-amber-900/60 text-amber-200",
-  ordered: "bg-sky-900/60 text-sky-200",
-  shipped: "bg-violet-900/60 text-violet-200",
-  owned: "bg-emerald-900/60 text-emerald-200",
-  for_sale: "bg-fuchsia-900/60 text-fuchsia-200",
-  sold: "bg-zinc-800 text-pink-300",
-  missed: "bg-rose-900/60 text-rose-200",
+  upcoming: "bg-amber-400 text-black",
+  ordered: "bg-sky-400 text-black",
+  shipped: "bg-violet-400 text-black",
+  owned: "bg-emerald-400 text-black",
+  for_sale: "bg-fuchsia-400 text-black",
+  sold: "bg-zinc-400 text-black",
+  missed: "bg-rose-400 text-black",
 };
 
-const INPUT_DARK =
-  "w-full border border-zinc-700 bg-zinc-900 text-pink-100 placeholder:text-pink-500/60 px-2 py-1 text-sm focus:outline focus:outline-2 focus:outline-pink-400 focus:-outline-offset-1";
+const INPUT_DARK = `${FIELD} h-11 w-full`;
 
 export function EditionDetail() {
   const { id } = useParams<{ id: string }>();
@@ -118,29 +118,29 @@ export function EditionDetail() {
   }, [edition]);
 
   if (loading && !edition) {
-    return <p className="text-sm text-pink-400">Loading…</p>;
+    return <p className="text-sm text-ink-3">Loading…</p>;
   }
   if (error && !edition) {
     return (
-      <p className="text-sm text-red-300 border border-red-800 bg-red-950/40 p-2">
+      <p className="text-sm text-red-300 border border-red-700 bg-red-950/60 rounded-lg p-2">
         {error}
       </p>
     );
   }
   if (!edition) {
-    return <p className="text-sm text-pink-400">Not found.</p>;
+    return <p className="text-sm text-ink-3">Not found.</p>;
   }
 
   return (
     <div className="space-y-4">
       <div className="text-xs">
-        <Link to="/library" className="text-pink-400 hover:underline">
+        <Link to="/library" className="text-ink-3 hover:underline">
           ← Back to library
         </Link>
       </div>
 
       <div className="flex gap-4">
-        <div className="w-32 h-44 bg-zinc-800 border border-zinc-700 shrink-0 overflow-hidden shadow-[0_4px_18px_rgba(255,255,255,0.08)]">
+        <div className="h-44 w-32 shrink-0 overflow-hidden rounded-lg border border-card-edge bg-card shadow-tile">
           {edition.cover_url && (
             <img
               src={edition.cover_url}
@@ -150,31 +150,31 @@ export function EditionDetail() {
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-semibold text-pink-200">
+          <h1 className="text-xl font-bold text-ink">
             {work?.title ?? "Untitled"}
           </h1>
           {work?.author && (
-            <p className="text-sm text-pink-300">{work.author}</p>
+            <p className="text-sm text-ink-2">{work.author}</p>
           )}
           {work?.series && (
-            <p className="text-xs text-pink-400">
+            <p className="text-xs text-ink-3">
               {work.series}
               {work.series_number != null && ` #${work.series_number}`}
             </p>
           )}
           {entry && (
             <div className="mt-3 flex items-center gap-2">
-              <span className="text-xs text-pink-400">Status:</span>
+              <span className="text-xs text-ink-3">Status:</span>
               <select
                 value={entry.status}
                 onChange={(e) => void setStatus(e.target.value as LibraryStatus)}
                 className={[
-                  "text-xs px-1.5 py-0.5 border border-transparent",
+                  "h-8 rounded-md px-2 text-xs font-bold",
                   STATUS_CHIP[entry.status],
                 ].join(" ")}
               >
                 {STATUS_OPTIONS.map((s) => (
-                  <option key={s} value={s} className="bg-zinc-900 text-pink-100">
+                  <option key={s} value={s} className="bg-card text-ink">
                     {s.replace("_", " ")}
                   </option>
                 ))}
@@ -192,7 +192,7 @@ export function EditionDetail() {
             <div className="mt-3 space-y-1.5">
               {edition.release_date && (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-pink-400 w-28 shrink-0">
+                  <span className="text-xs text-ink-3 w-28 shrink-0">
                     Release day
                   </span>
                   <NotifyToggle
@@ -206,7 +206,7 @@ export function EditionDetail() {
               )}
               {edition.preorder_start_at && (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-pink-400 w-28 shrink-0">
+                  <span className="text-xs text-ink-3 w-28 shrink-0">
                     Pre-order opens
                   </span>
                   <NotifyToggle
@@ -220,7 +220,7 @@ export function EditionDetail() {
               )}
               {edition.preorder_end_at && (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-pink-400 w-28 shrink-0">
+                  <span className="text-xs text-ink-3 w-28 shrink-0">
                     Pre-order closes
                   </span>
                   <NotifyToggle
@@ -238,21 +238,21 @@ export function EditionDetail() {
       </div>
 
       {error && (
-        <p className="text-sm text-red-300 border border-red-800 bg-red-950/40 p-2">
+        <p className="text-sm text-red-300 border border-red-700 bg-red-950/60 rounded-lg p-2">
           {error}
         </p>
       )}
 
       <div className="card">
-        <div className="px-3 py-2 border-b border-zinc-800 text-xs uppercase tracking-wide text-pink-400">
+        <div className="flex min-h-[50px] items-center gap-2 rounded-t-card border-b-[3px] border-pink-500 bg-card-head px-4 py-2 text-lg font-bold text-ink">
           Edition details
         </div>
-        <dl className="divide-y divide-zinc-800">
+        <dl className="divide-y divide-card-edge">
           {meta.map(([k, v]) => (
-            <div key={k} className="px-3 py-1.5 flex text-sm">
-              <dt className="w-40 text-pink-400 shrink-0">{k}</dt>
-              <dd className="flex-1 text-pink-200">
-                {v || <span className="text-pink-500/60">—</span>}
+            <div key={k} className="flex px-4 py-2.5 text-base">
+              <dt className="w-36 shrink-0 text-sm font-bold text-ink-3">{k}</dt>
+              <dd className="flex-1 text-ink">
+                {v || <span className="text-ink-3/70">—</span>}
               </dd>
             </div>
           ))}
@@ -263,10 +263,10 @@ export function EditionDetail() {
 
       {entry && (
         <div className="card">
-          <div className="px-3 py-2 border-b border-zinc-800 text-xs uppercase tracking-wide text-pink-400">
+          <div className="flex min-h-[50px] items-center gap-2 rounded-t-card border-b-[3px] border-pink-500 bg-card-head px-4 py-2 text-lg font-bold text-ink">
             Your copy
           </div>
-          <dl className="divide-y divide-zinc-800">
+          <dl className="divide-y divide-card-edge">
             <Row label="Condition" value={entry.condition} />
             <Row label="Purchase price" value={entry.purchase_price} />
             <Row label="Sale price" value={entry.sale_price} />
@@ -275,8 +275,8 @@ export function EditionDetail() {
               value={new Date(entry.status_changed_at).toLocaleString()}
             />
           </dl>
-          <div className="px-3 py-2 border-t border-zinc-800">
-            <label className="block text-xs text-pink-400 mb-1">Notes</label>
+          <div className="px-3 py-2 border-t border-card-edge">
+            <label className="block text-xs text-ink-3 mb-1">Notes</label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -287,7 +287,7 @@ export function EditionDetail() {
               <button
                 onClick={() => void saveNotes()}
                 disabled={savingNotes || notes === (entry.notes ?? "")}
-                className="bg-pink-500 text-black px-3 py-1 text-sm hover:bg-pink-400 disabled:opacity-50"
+                className={`${BTN_PRIMARY} h-11 px-4 text-sm`}
               >
                 {savingNotes ? "Saving…" : "Save notes"}
               </button>
@@ -307,10 +307,10 @@ function Row({
   value: string | null | undefined;
 }) {
   return (
-    <div className="px-3 py-1.5 flex text-sm">
-      <dt className="w-40 text-pink-400 shrink-0">{label}</dt>
-      <dd className="flex-1 text-pink-200">
-        {value || <span className="text-pink-500/60">—</span>}
+    <div className="flex px-4 py-2.5 text-base">
+      <dt className="w-36 shrink-0 text-sm font-bold text-ink-3">{label}</dt>
+      <dd className="flex-1 text-ink">
+        {value || <span className="text-ink-3/70">—</span>}
       </dd>
     </div>
   );
@@ -409,36 +409,36 @@ function OrdersPanel({ editionId }: { editionId: string }) {
 
   return (
     <div className="card">
-      <div className="px-3 py-2 border-b border-zinc-800 flex items-center">
-        <span className="text-xs uppercase tracking-wide text-pink-400">
+      <div className="flex min-h-[50px] items-center gap-2 rounded-t-card border-b-[3px] border-pink-500 bg-card-head px-4 py-2">
+        <span className="text-lg font-bold text-ink">
           Orders & shipping
         </span>
         <button
           onClick={() => setAdding((v) => !v)}
-          className="ml-auto text-xs border border-zinc-700 text-pink-300 px-2 py-0.5 hover:bg-zinc-800"
+          className={`${BTN_SECONDARY} ml-auto h-9 px-3 text-sm`}
         >
           {adding ? "Cancel" : "+ Add order"}
         </button>
       </div>
 
       {err && (
-        <p className="text-sm text-red-300 border-b border-red-800 bg-red-950/40 p-2">
+        <p className="text-sm text-red-300 border-b border-red-700 bg-red-950/60 rounded-lg p-2">
           {err}
         </p>
       )}
 
       {loading && (
-        <p className="text-sm text-pink-400 px-3 py-2">Loading orders…</p>
+        <p className="text-sm text-ink-3 px-3 py-2">Loading orders…</p>
       )}
 
       {!loading && orders.length === 0 && !adding && (
-        <p className="text-sm text-pink-400 px-3 py-2">
+        <p className="text-sm text-ink-3 px-3 py-2">
           No orders logged for this edition yet.
         </p>
       )}
 
       {orders.length > 0 && (
-        <div className="divide-y divide-zinc-800">
+        <div className="divide-y divide-card-edge">
           {orders.map((o) => (
             <OrderRow
               key={o.id}
@@ -453,10 +453,10 @@ function OrdersPanel({ editionId }: { editionId: string }) {
       {adding && (
         <form
           onSubmit={onAdd}
-          className="border-t border-zinc-800 p-3 grid grid-cols-2 gap-2 text-sm"
+          className="border-t border-card-edge p-3 grid grid-cols-2 gap-2 text-sm"
         >
           <label className="block">
-            <span className="block text-xs text-pink-400">Vendor</span>
+            <span className="block text-xs text-ink-3">Vendor</span>
             <input
               value={form.vendor}
               onChange={(e) => setForm({ ...form, vendor: e.target.value })}
@@ -464,7 +464,7 @@ function OrdersPanel({ editionId }: { editionId: string }) {
             />
           </label>
           <label className="block">
-            <span className="block text-xs text-pink-400">Tracking #</span>
+            <span className="block text-xs text-ink-3">Tracking #</span>
             <input
               value={form.tracking_number}
               onChange={(e) =>
@@ -474,7 +474,7 @@ function OrdersPanel({ editionId }: { editionId: string }) {
             />
           </label>
           <label className="block">
-            <span className="block text-xs text-pink-400">Order date</span>
+            <span className="block text-xs text-ink-3">Order date</span>
             <input
               type="date"
               value={form.order_date}
@@ -483,7 +483,7 @@ function OrdersPanel({ editionId }: { editionId: string }) {
             />
           </label>
           <label className="block">
-            <span className="block text-xs text-pink-400">Ship date</span>
+            <span className="block text-xs text-ink-3">Ship date</span>
             <input
               type="date"
               value={form.ship_date}
@@ -492,7 +492,7 @@ function OrdersPanel({ editionId }: { editionId: string }) {
             />
           </label>
           <label className="block">
-            <span className="block text-xs text-pink-400">Delivery date</span>
+            <span className="block text-xs text-ink-3">Delivery date</span>
             <input
               type="date"
               value={form.delivery_date}
@@ -506,7 +506,7 @@ function OrdersPanel({ editionId }: { editionId: string }) {
             <button
               type="submit"
               disabled={saving}
-              className="bg-pink-500 text-black px-3 py-1 text-sm hover:bg-pink-400 disabled:opacity-50"
+              className={`${BTN_PRIMARY} h-11 px-4 text-sm`}
             >
               {saving ? "Saving…" : "Save order"}
             </button>
@@ -539,10 +539,10 @@ function OrderRow({
     return (
       <div className="px-3 py-2 text-sm flex items-center gap-3">
         <div className="flex-1 min-w-0">
-          <div className="text-sm text-pink-200">
-            {order.vendor || <span className="text-pink-500/60">No vendor</span>}
+          <div className="text-sm text-ink">
+            {order.vendor || <span className="text-ink-3/70">No vendor</span>}
           </div>
-          <div className="text-xs text-pink-400 flex gap-3 flex-wrap">
+          <div className="text-xs text-ink-3 flex gap-3 flex-wrap">
             {order.order_date && <span>Ordered {order.order_date}</span>}
             {order.ship_date && <span>Shipped {order.ship_date}</span>}
             {order.delivery_date && (
@@ -555,13 +555,13 @@ function OrderRow({
         </div>
         <button
           onClick={() => setEdit(true)}
-          className="text-xs border border-zinc-700 text-pink-300 px-2 py-0.5 hover:bg-zinc-800"
+          className={`${BTN_SECONDARY} h-9 px-3 text-sm`}
         >
           Edit
         </button>
         <button
           onClick={onDelete}
-          className="text-xs border border-zinc-700 text-pink-300 px-2 py-0.5 hover:bg-zinc-800"
+          className={`${BTN_SECONDARY} h-9 px-3 text-sm`}
         >
           Delete
         </button>
@@ -572,7 +572,7 @@ function OrderRow({
   return (
     <div className="px-3 py-2 grid grid-cols-2 gap-2 text-sm">
       <label className="block">
-        <span className="block text-xs text-pink-400">Vendor</span>
+        <span className="block text-xs text-ink-3">Vendor</span>
         <input
           value={form.vendor}
           onChange={(e) => setForm({ ...form, vendor: e.target.value })}
@@ -580,7 +580,7 @@ function OrderRow({
         />
       </label>
       <label className="block">
-        <span className="block text-xs text-pink-400">Tracking #</span>
+        <span className="block text-xs text-ink-3">Tracking #</span>
         <input
           value={form.tracking_number}
           onChange={(e) =>
@@ -590,7 +590,7 @@ function OrderRow({
         />
       </label>
       <label className="block">
-        <span className="block text-xs text-pink-400">Order date</span>
+        <span className="block text-xs text-ink-3">Order date</span>
         <input
           type="date"
           value={form.order_date}
@@ -599,7 +599,7 @@ function OrderRow({
         />
       </label>
       <label className="block">
-        <span className="block text-xs text-pink-400">Ship date</span>
+        <span className="block text-xs text-ink-3">Ship date</span>
         <input
           type="date"
           value={form.ship_date}
@@ -608,7 +608,7 @@ function OrderRow({
         />
       </label>
       <label className="block col-span-2">
-        <span className="block text-xs text-pink-400">Delivery date</span>
+        <span className="block text-xs text-ink-3">Delivery date</span>
         <input
           type="date"
           value={form.delivery_date}
@@ -622,13 +622,13 @@ function OrderRow({
             onPatch(form);
             setEdit(false);
           }}
-          className="bg-pink-500 text-black px-3 py-1 text-sm hover:bg-pink-400"
+          className={`${BTN_PRIMARY} h-11 px-4 text-sm`}
         >
           Save
         </button>
         <button
           onClick={() => setEdit(false)}
-          className="border border-zinc-700 text-pink-300 px-3 py-1 text-sm hover:bg-zinc-800"
+          className={`${BTN_SECONDARY} h-11 px-4 text-sm`}
         >
           Cancel
         </button>

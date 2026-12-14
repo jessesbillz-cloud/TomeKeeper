@@ -25,13 +25,13 @@ export function StatusButtons({
               e.stopPropagation();
               onChange(on ? null : s);
             }}
-            className={`h-10 rounded-lg px-1 text-sm font-bold transition-[box-shadow,transform] active:translate-y-px ${
+            className={`h-10 whitespace-nowrap rounded-lg px-1 text-sm font-bold transition-[box-shadow,transform] active:translate-y-px ${
               on
                 ? `${STATUS_LOOK[s].cls} shadow-tile`
                 : "border border-card-edge bg-card text-ink shadow-tile hover:shadow-tile-hover active:shadow-press"
             }`}
           >
-            {on && <span aria-hidden>✓ </span>}
+            {on && <span aria-hidden className="mr-0.5 text-xs">✓</span>}
             {STATUS_LOOK[s].label}
           </button>
         );

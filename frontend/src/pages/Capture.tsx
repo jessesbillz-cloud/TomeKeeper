@@ -1,11 +1,15 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { BTN_PRIMARY, BTN_SECONDARY, FIELD } from "../ui/Card";
 
 import { PhotoCaptureButton } from "../components/PhotoCaptureButton";
 import { notifyDayLabel } from "../lib/alerts";
 import { useAlerts } from "../lib/alertsContext";
 import { post } from "../lib/api";
 import type { Edition, LibraryEntry, LibraryStatus, Work } from "../lib/types";
+
+/** The AI screenshot scan, off because she never used it (Dec 14, 2026). */
+const SCAN_OFF = true;
 
 type PhotoState = {
   photoDataUrl?: string;
@@ -97,8 +101,7 @@ function intOrNull(s: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-const INPUT =
-  "w-full border border-zinc-700 bg-zinc-900 text-pink-100 placeholder:text-pink-500/60 px-2 py-1.5 text-sm focus:outline focus:outline-2 focus:outline-pink-400 focus:-outline-offset-1";
+const INPUT = `${FIELD} h-11 w-full`;
 
 export function Capture() {
   const navigate = useNavigate();
@@ -230,8 +233,8 @@ export function Capture() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-3 max-w-2xl">
-        <h1 className="text-base font-semibold text-pink-200">Capture</h1>
+      <div className="mb-3 flex max-w-2xl flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-bold text-ink">Capture</h1>
         {/* Top-of-form photo button so Janelle can grab a cover without
             scrolling around. The global floating button does the same thing,
             but having it here too matches "right at the top". */}
@@ -241,24 +244,27 @@ export function Capture() {
             mode="camera"
             label="📷 Take photo"
           />
-          <PhotoCaptureButton
-            to="/capture"
-            mode="library"
-            label="✨ Scan screenshot"
-            aiScan
-          />
+          {/* Scan screenshot: turned off Dec 14, 2026 (never used). Code kept. */}
+          {!SCAN_OFF && (
+            <PhotoCaptureButton
+              to="/capture"
+              mode="library"
+              label="✨ Scan screenshot"
+              aiScan
+            />
+          )}
         </div>
       </div>
       {fromScan && initialIsbn && (
-        <p className="text-xs text-pink-200 border border-pink-500/40 bg-pink-950/30 p-2 mb-3 max-w-2xl">
+        <p className="rounded-lg text-sm text-ink border border-pink-500/50 bg-pink-950/50 p-3 mb-3 max-w-2xl">
           📱 Scanned ISBN{" "}
-          <span className="font-mono text-pink-100">{initialIsbn}</span>{" "}
+          <span className="font-mono text-ink">{initialIsbn}</span>{" "}
           prefilled below. Fill in title, edition name, and any other details
           off the cover, then save.
         </p>
       )}
       {fromAi && scanFields && (
-        <p className="text-xs text-pink-200 border border-pink-400 bg-pink-950/40 p-2 mb-3 max-w-2xl">
+        <p className="rounded-lg text-sm text-ink border border-pink-400 bg-pink-950/60 p-3 mb-3 max-w-2xl">
           ✨ <span className="font-medium">Auto-filled by AI.</span> Review the
           fields below — anything I wasn't sure about is left blank. Save when
           it looks right.
@@ -271,22 +277,22 @@ export function Capture() {
         </p>
       )}
       {fromPhoto && !photoDataUrl && (
-        <p className="text-xs text-pink-300 border border-pink-500/40 bg-pink-950/30 p-2 mb-3 max-w-2xl">
+        <p className="rounded-lg text-sm text-ink border border-pink-500/50 bg-pink-950/50 p-3 mb-3 max-w-2xl">
           📷 Photo capture: snap or paste the cover image URL into the
-          <span className="font-medium text-pink-200"> Cover image URL </span>
+          <span className="font-medium text-ink"> Cover image URL </span>
           field below, then fill in whatever details you can read off the cover.
           Auto-OCR is on the roadmap.
         </p>
       )}
       {photoDataUrl && (
-        <div className="flex items-start gap-3 border border-pink-500/40 bg-pink-950/30 p-2 mb-3 max-w-2xl">
+        <div className="flex items-start gap-3 rounded-lg border border-pink-500/50 bg-pink-950/50 p-3 mb-3 max-w-2xl">
           <img
             src={photoDataUrl}
             alt="Captured cover"
-            className="w-20 h-28 object-cover border border-zinc-700 shrink-0"
+            className="w-20 h-28 object-cover border border-card-edge shrink-0"
           />
-          <div className="text-xs text-pink-300 space-y-1">
-            <div className="font-medium text-pink-200">📷 Photo captured</div>
+          <div className="text-xs text-ink-2 space-y-1">
+            <div className="font-medium text-ink">📷 Photo captured</div>
             <div>
               The image is attached to this edition. Fill in title, edition
               name, and anything else you can read off the cover.
@@ -294,7 +300,7 @@ export function Capture() {
             <button
               type="button"
               onClick={() => set("cover_url", "")}
-              className="text-pink-400 underline"
+              className="text-ink-3 underline"
             >
               Discard photo
             </button>
@@ -384,7 +390,7 @@ export function Capture() {
             </Field>
             {/* Only offered once there is a release date to fire on. */}
             {form.release_date && (
-              <label className="col-span-2 flex items-start gap-2 text-xs text-pink-300 border border-zinc-800 bg-zinc-900/60 p-2">
+              <label className="col-span-2 flex items-start gap-2 text-xs text-ink-2 border border-card-edge bg-card-head p-2">
                 <input
                   type="checkbox"
                   checked={form.notify_release}
@@ -392,10 +398,10 @@ export function Capture() {
                   className="accent-pink-500 mt-0.5"
                 />
                 <span>
-                  <span className="text-pink-200">
+                  <span className="text-ink">
                     Notify me on release day
                   </span>
-                  <span className="block text-pink-500">
+                  <span className="block text-ink-3">
                     A banner on your phone at 8 AM Pacific on{" "}
                     {notifyDayLabel(form.release_date)}.
                   </span>
@@ -436,7 +442,7 @@ export function Capture() {
               className={INPUT}
             >
               {STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s} className="bg-zinc-900 text-pink-100">
+                <option key={s} value={s} className="bg-card text-ink">
                   {s.replace("_", " ")}
                 </option>
               ))}
@@ -472,7 +478,7 @@ export function Capture() {
         </Section>
 
         {error && (
-          <p className="text-sm text-red-300 border border-red-800 bg-red-950/40 p-2">
+          <p className="text-sm text-red-300 border border-red-700 bg-red-950/60 rounded-lg p-2">
             {error}
           </p>
         )}
@@ -481,7 +487,7 @@ export function Capture() {
           <button
             type="submit"
             disabled={submitting}
-            className="bg-pink-500 text-black px-3 py-1.5 text-sm hover:bg-pink-400 disabled:opacity-50"
+            className={`${BTN_PRIMARY} h-11 px-4 text-sm`}
           >
             {submitting ? "Saving…" : "Save edition"}
           </button>
@@ -489,7 +495,7 @@ export function Capture() {
             type="button"
             onClick={() => setForm(EMPTY)}
             disabled={submitting}
-            className="border border-zinc-700 px-3 py-1.5 text-sm text-pink-300 hover:bg-zinc-800"
+            className={`${BTN_SECONDARY} h-11 px-4 text-sm`}
           >
             Clear
           </button>
@@ -501,11 +507,15 @@ export function Capture() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="card p-3 space-y-3">
-      <legend className="px-1 text-xs uppercase tracking-wide text-pink-400">
+    <fieldset className="card">
+      <legend className="sr-only">{title}</legend>
+      <div
+        aria-hidden
+        className="flex min-h-[50px] items-center rounded-t-card border-b-[3px] border-pink-500 bg-card-head px-4 py-2 text-lg font-bold text-ink"
+      >
         {title}
-      </legend>
-      {children}
+      </div>
+      <div className="space-y-3 p-4">{children}</div>
     </fieldset>
   );
 }
@@ -513,7 +523,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-xs text-pink-300 mb-0.5">{label}</span>
+      <span className="mb-1 block text-sm font-bold text-ink-2">{label}</span>
       {children}
     </label>
   );

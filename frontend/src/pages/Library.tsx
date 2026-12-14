@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { BTN_PRIMARY, BTN_SECONDARY, Card, FIELD } from "../ui/Card";
 
 import { del, get, patch } from "../lib/api";
 import type {
@@ -20,13 +21,14 @@ const STATUS_OPTIONS: LibraryStatus[] = [
 ];
 
 const STATUS_CHIP: Record<LibraryStatus, string> = {
-  upcoming: "bg-amber-900/60 text-amber-200",
-  ordered: "bg-sky-900/60 text-sky-200",
-  shipped: "bg-violet-900/60 text-violet-200",
-  owned: "bg-emerald-900/60 text-emerald-200",
-  for_sale: "bg-fuchsia-900/60 text-fuchsia-200",
-  sold: "bg-zinc-800 text-pink-300",
-  missed: "bg-rose-900/60 text-rose-200",
+  // Filled pills, the whole pill in its color (Dec 2026 redesign).
+  upcoming: "bg-amber-400 text-black",
+  ordered: "bg-sky-400 text-black",
+  shipped: "bg-violet-400 text-black",
+  owned: "bg-emerald-400 text-black",
+  for_sale: "bg-fuchsia-400 text-black",
+  sold: "bg-zinc-400 text-black",
+  missed: "bg-rose-400 text-black",
 };
 
 // Server-side limit for a single search response. The library can hold
@@ -194,29 +196,22 @@ export function Library() {
   }, [statusFilter]);
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-base font-semibold text-pink-200">Library</h1>
-        <Link
-          to="/capture"
-          className="bg-pink-500 text-black px-3 py-1 text-sm hover:bg-pink-400"
-        >
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-ink">Library</h1>
+        <Link to="/capture" className={`${BTN_PRIMARY} h-11 px-4`}>
           + Add edition
         </Link>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        {/* iOS Safari auto-zooms into any focused input whose font-size
-            is below 16px and doesn't always restore the zoom level on
-            blur — leaving the page stuck at 1.1x and the user having
-            to pinch out. Bumping this single search input to text-base
-            (16px) prevents the zoom-in entirely. autoFocus is kept so
+      <div className="flex flex-wrap items-center gap-2">
+        {/* 16px+ input: iOS Safari won't zoom in on focus. autoFocus kept so
             the keyboard still pops up on arrival. */}
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search title, author, or series…"
-          className="flex-1 min-w-[200px] border border-zinc-700 bg-zinc-900 text-pink-100 placeholder:text-pink-500/60 px-2 py-1 text-base"
+          className={`${FIELD} h-11 min-w-[200px] flex-1`}
           autoFocus
         />
         <select
@@ -224,7 +219,7 @@ export function Library() {
           onChange={(e) =>
             setStatusFilter(e.target.value as LibraryStatus | "all")
           }
-          className="border border-zinc-700 bg-zinc-900 text-pink-100 px-2 py-1 text-sm"
+          className={`${FIELD} h-11 px-2`}
         >
           <option value="all">All statuses</option>
           {STATUS_OPTIONS.map((s) => (
@@ -240,57 +235,64 @@ export function Library() {
               setQuery("");
               setStatusFilter("all");
             }}
-            className="text-xs border border-zinc-700 text-pink-300 px-2 py-1 hover:bg-zinc-800"
+            className={`${BTN_SECONDARY} h-11 px-3 text-sm`}
           >
             Clear
           </button>
         )}
       </div>
 
-      {loading && <p className="text-sm text-pink-400">Searching…</p>}
+      {loading && <p className="text-base text-ink-2">Searching…</p>}
       {error && (
-        <p className="text-sm text-red-300 border border-red-800 bg-red-950/40 p-2 mb-3">
+        <p className="rounded-lg border border-red-700 bg-red-950/60 p-3 text-base text-red-200">
           {error}
         </p>
       )}
 
       {showingEmptyState && (
-        <div className="text-sm text-pink-400 border border-zinc-800 bg-zinc-900/40 p-4">
-          <p className="mb-1 text-pink-200">Search your library</p>
-          <p className="text-xs text-pink-400">
+        <Card title="Search your library" padded>
+          <p className="text-base text-ink-2">
             Type a title, author, or series above — or pick a status to
             browse. Your library isn't loaded into the browser, so it can
             grow as large as you want without slowing this page down.
           </p>
-        </div>
+        </Card>
       )}
 
       {showingNoResults && (
-        <p className="text-sm text-pink-400">
+        <p className="text-base text-ink-2">
           No books match{" "}
           {query ? <>“{query}”</> : <>that filter</>} in {statusLabel}.
         </p>
       )}
 
       {rows.length > 0 && (
-        <>
-          <div className="text-xs text-pink-400 mb-1">
-            {truncated
-              ? `Showing first ${PAGE_LIMIT} matches — refine your search to narrow further.`
-              : `${rows.length} ${rows.length === 1 ? "result" : "results"}`}
-          </div>
-          <div className="card divide-y divide-zinc-800">
-            {rows.map((row) => (
-              <LibraryRow
-                key={row.entry.id}
-                row={row}
-                onSetStatus={(s) => void setStatus(row.entry.id, s)}
-                onRemove={() => void removeEntry(row.entry.id)}
-                onWorkUpdated={replaceWork}
-              />
+        <Card
+          title={
+            truncated
+              ? `First ${PAGE_LIMIT} matches`
+              : `${rows.length} ${rows.length === 1 ? "book" : "books"}`
+          }
+        >
+          {truncated && (
+            <p className="border-b border-card-edge px-4 py-2 text-sm text-ink-3">
+              Refine your search to narrow further.
+            </p>
+          )}
+          <ul className="overflow-hidden rounded-b-card">
+            {rows.map((row, i) => (
+              <li key={row.entry.id}>
+                <LibraryRow
+                  row={row}
+                  odd={i % 2 === 1}
+                  onSetStatus={(s) => void setStatus(row.entry.id, s)}
+                  onRemove={() => void removeEntry(row.entry.id)}
+                  onWorkUpdated={replaceWork}
+                />
+              </li>
             ))}
-          </div>
-        </>
+          </ul>
+        </Card>
       )}
     </div>
   );
@@ -298,11 +300,14 @@ export function Library() {
 
 function LibraryRow({
   row,
+  odd,
   onSetStatus,
   onRemove,
   onWorkUpdated,
 }: {
   row: Row;
+  /** Every other line a soft pink tint, like the day bands in the logs. */
+  odd: boolean;
   onSetStatus: (s: LibraryStatus) => void;
   onRemove: () => void;
   onWorkUpdated: (work: Work) => void;
@@ -349,28 +354,28 @@ function LibraryRow({
   }
 
   return (
-    <div className="hover:bg-zinc-800/40">
-      <div className="px-3 py-2 flex items-start gap-3">
+    <div className={`border-b border-card-edge/70 ${odd ? "bg-band" : ""}`}>
+      <div className="flex min-h-[56px] items-center gap-3 px-4 py-2">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="flex items-start gap-3 flex-1 min-w-0 text-left"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-pink-300"
           aria-expanded={open}
         >
           <span
             className={[
-              "mt-2 inline-block transition-transform shrink-0 text-pink-400",
+              "inline-block w-4 shrink-0 text-pink-300 transition-transform",
               open ? "rotate-90" : "",
             ].join(" ")}
             aria-hidden
           >
-            ▸
+            ▶
           </span>
-          <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium text-pink-200 break-words">
+          <div className="min-w-0 flex-1">
+            <div className="break-words text-base font-bold text-ink">
               {work?.title ?? "Unknown title"}
               {work?.series && (
-                <span className="text-pink-400 font-normal">
+                <span className="font-normal text-ink-3">
                   {" "}
                   — {work.series}
                   {work.series_number != null && ` #${work.series_number}`}
@@ -378,29 +383,28 @@ function LibraryRow({
               )}
             </div>
             {work?.author && (
-              <div className="text-xs text-pink-300 break-words">
-                {work.author}
-              </div>
+              <div className="break-words text-sm text-ink-3">{work.author}</div>
             )}
           </div>
         </button>
-        <div className="flex flex-col items-end gap-1 shrink-0">
+        <div className="flex shrink-0 flex-col items-end gap-1">
           <select
             value={entry.status}
             onChange={(e) => onSetStatus(e.target.value as LibraryStatus)}
             className={[
-              "text-xs px-1.5 py-0.5 border border-transparent",
+              "h-8 rounded-md px-2 text-xs font-bold",
               STATUS_CHIP[entry.status],
             ].join(" ")}
+            style={{ boxShadow: "inset 0 0 0 1px rgba(0,0,0,.25)" }}
           >
             {STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s} className="bg-zinc-900 text-pink-100">
+              <option key={s} value={s} className="bg-card text-ink">
                 {s.replace("_", " ")}
               </option>
             ))}
           </select>
           {edition?.release_date && (
-            <span className="text-[11px] text-pink-400 tabular-nums">
+            <span className="text-xs tabular-nums text-ink-3">
               {edition.release_date}
             </span>
           )}
@@ -408,7 +412,7 @@ function LibraryRow({
       </div>
 
       {open && (
-        <div className="px-3 pb-3 pl-12 text-xs text-pink-200 space-y-1">
+        <div className="space-y-1.5 px-4 pb-4 pl-11 text-sm text-ink-2">
           {work && (
             <div>
               {editingTitle === null ? (
@@ -418,9 +422,9 @@ function LibraryRow({
                     setEditingTitle(work.title ?? "");
                     setTitleError(null);
                   }}
-                  className="text-pink-300 underline text-xs"
+                  className={`${BTN_SECONDARY} h-9 px-3 text-sm`}
                 >
-                  ✏️ Edit title
+                  Edit title
                 </button>
               ) : (
                 <div className="flex flex-col gap-1">
@@ -437,14 +441,14 @@ function LibraryRow({
                         }
                       }}
                       disabled={savingTitle}
-                      className="flex-1 min-w-0 border border-zinc-700 bg-zinc-900 text-pink-100 placeholder:text-pink-500/60 px-2 py-1 text-sm"
+                      className={`${FIELD} h-10 min-w-0 flex-1`}
                       placeholder="Book title"
                     />
                     <button
                       type="button"
                       onClick={() => void saveTitle()}
                       disabled={savingTitle}
-                      className="text-xs bg-pink-500 text-black px-2 py-1 hover:bg-pink-400 disabled:opacity-50"
+                      className={`${BTN_PRIMARY} h-10 px-3 text-sm`}
                     >
                       {savingTitle ? "Saving…" : "Save"}
                     </button>
@@ -455,7 +459,7 @@ function LibraryRow({
                         setTitleError(null);
                       }}
                       disabled={savingTitle}
-                      className="text-xs border border-zinc-700 text-pink-300 px-2 py-1 hover:bg-zinc-800 disabled:opacity-50"
+                      className={`${BTN_SECONDARY} h-10 px-3 text-sm`}
                     >
                       Cancel
                     </button>
@@ -469,63 +473,63 @@ function LibraryRow({
           )}
           {edition?.edition_name && (
             <div>
-              <span className="text-pink-400">Edition: </span>
+              <span className="font-bold text-ink-3">Edition: </span>
               {edition.edition_name}
             </div>
           )}
           {edition?.publisher_or_shop && (
             <div>
-              <span className="text-pink-400">Shop: </span>
+              <span className="font-bold text-ink-3">Shop: </span>
               {edition.publisher_or_shop}
             </div>
           )}
           {edition?.retailer && (
             <div>
-              <span className="text-pink-400">Retailer: </span>
+              <span className="font-bold text-ink-3">Retailer: </span>
               {edition.retailer}
             </div>
           )}
           {edition?.isbn && (
             <div>
-              <span className="text-pink-400">ISBN: </span>
+              <span className="font-bold text-ink-3">ISBN: </span>
               {edition.isbn}
             </div>
           )}
           {edition?.special_features && (
             <div>
-              <span className="text-pink-400">Features: </span>
+              <span className="font-bold text-ink-3">Features: </span>
               {edition.special_features}
             </div>
           )}
           {entry.condition && (
             <div>
-              <span className="text-pink-400">Condition: </span>
+              <span className="font-bold text-ink-3">Condition: </span>
               {entry.condition}
             </div>
           )}
           {entry.purchase_price && (
             <div>
-              <span className="text-pink-400">Paid: </span>
+              <span className="font-bold text-ink-3">Paid: </span>
               {entry.purchase_price}
             </div>
           )}
           {entry.notes && (
-            <div className="text-pink-300 break-words">
-              <span className="text-pink-400">Notes: </span>
+            <div className="break-words">
+              <span className="font-bold text-ink-3">Notes: </span>
               {entry.notes}
             </div>
           )}
-          <div className="pt-1 flex items-center gap-3">
+          <div className="flex items-center gap-3 pt-2">
             <Link
               to={`/editions/${entry.edition_id}`}
-              className="text-pink-300 underline text-xs"
+              className={`${BTN_SECONDARY} h-10 px-3 text-sm`}
             >
               Open full details →
             </Link>
             <button
               type="button"
               onClick={confirmRemove}
-              className="text-xs border border-red-700 text-red-300 px-2 py-0.5 hover:bg-red-950/40 ml-auto"
+              className="ml-auto h-10 rounded-lg border border-red-700 px-3 text-sm font-bold text-red-300 shadow-tile hover:bg-red-950/40 active:shadow-press"
             >
               Remove from library
             </button>

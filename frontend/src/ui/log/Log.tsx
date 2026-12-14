@@ -75,12 +75,16 @@ export function LogFolds<T>({
   row,
   today,
   newestFirst = true,
+  openMonth,
 }: {
   rows: readonly T[];
   dayOf: (r: T) => string;
   row: (r: T, odd: boolean) => ReactNode;
   today: string;
   newestFirst?: boolean;
+  /** A month (yyyy-MM) that must start open, e.g. the one holding a
+   *  sale she was linked to. */
+  openMonth?: string;
 }) {
   // Group: month → day → rows, in the order asked for.
   const months = new Map<string, Map<string, T[]>>();
@@ -99,7 +103,9 @@ export function LogFolds<T>({
   }
   const thisMonth = today.slice(0, 7);
   const keys = [...months.keys()];
-  const startOpen = months.has(thisMonth)
+  const startOpen = openMonth && months.has(openMonth)
+    ? openMonth
+    : months.has(thisMonth)
     ? thisMonth
     : [...keys].sort().reverse()[0] ?? null;
   const [toggled, setToggled] = useState<Record<string, boolean>>({});

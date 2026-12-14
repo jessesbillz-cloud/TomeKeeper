@@ -2,9 +2,8 @@ import { useState, type FormEvent } from "react";
 
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
+import { BTN_PRIMARY, Card, FIELD } from "../ui/Card";
 
-const INPUT =
-  "w-full border border-zinc-700 bg-zinc-900 text-pink-100 placeholder:text-pink-500/60 px-2 py-1.5 text-sm focus:outline focus:outline-2 focus:outline-pink-400 focus:-outline-offset-1";
 
 // Where the magic link should send the user back to. Resolves to the deployed
 // origin + Vite base (e.g. https://jessesbillz-cloud.github.io/TomeKeeper/),
@@ -53,92 +52,84 @@ export function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-black">
-      <form
-        onSubmit={onSubmit}
-        className="w-full max-w-sm border border-zinc-800 bg-zinc-950 p-6 shadow-[0_4px_20px_rgba(236,72,153,0.15)]"
-      >
-        <h1 className="text-lg font-semibold mb-1 text-pink-300 tracking-wide text-center">
-          TomeKeeper
-        </h1>
-        <p className="text-xs text-pink-500 text-center mb-5">
-          {mode === "link"
-            ? "Enter your email and we'll send you a sign-in link"
-            : "Sign in with your password"}
-        </p>
-
-        <label className="block text-xs text-pink-300 mb-1" htmlFor="email">
-          Email
-        </label>
-        <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          autoComplete="email"
-          className={`${INPUT} ${mode === "link" ? "mb-4" : "mb-3"}`}
-        />
-
-        {mode === "password" && (
-          <>
-            <label
-              className="block text-xs text-pink-300 mb-1"
-              htmlFor="password"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              autoComplete="current-password"
-              className={`${INPUT} mb-4`}
-            />
-          </>
-        )}
-
-        {error && (
-          <div className="text-xs text-red-300 mb-3 border border-red-800 bg-red-950/40 p-2">
-            {error}
-          </div>
-        )}
-        {info && (
-          <div className="text-xs text-pink-200 mb-3 border border-pink-500/40 bg-pink-950/40 p-2">
-            {info}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full bg-pink-500 text-black py-1.5 text-sm font-medium hover:bg-pink-400 disabled:opacity-50"
+    <div className="flex min-h-screen items-center justify-center bg-page px-4">
+      <form onSubmit={onSubmit} className="w-full max-w-sm">
+        <Card
+          title="TomeKeeper"
+          padded
         >
-          {submitting
-            ? mode === "link"
-              ? "Sending link…"
-              : "Signing in…"
-            : mode === "link"
-              ? "Email me a sign-in link"
-              : "Sign in"}
-        </button>
+          <p className="mb-5 text-center text-base text-ink-2">
+            {mode === "link"
+              ? "Enter your email and we'll send you a sign-in link"
+              : "Sign in with your password"}
+          </p>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMode((m) => (m === "link" ? "password" : "link"));
-            setError(null);
-            setInfo(null);
-          }}
-          className="w-full mt-3 text-xs text-pink-400 hover:text-pink-200 underline"
-        >
-          {mode === "link"
-            ? "Prefer a password? Sign in with password"
-            : "Email me a sign-in link instead"}
-        </button>
+          <label className="mb-1 block text-sm font-bold text-ink-2" htmlFor="email">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+            className={`${FIELD} h-12 w-full ${mode === "link" ? "mb-4" : "mb-3"}`}
+          />
+
+          {mode === "password" && (
+            <>
+              <label className="mb-1 block text-sm font-bold text-ink-2" htmlFor="password">
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                autoComplete="current-password"
+                className={`${FIELD} mb-4 h-12 w-full`}
+              />
+            </>
+          )}
+
+          {error && (
+            <div className="mb-3 rounded-lg border border-red-700 bg-red-950/60 p-3 text-sm text-red-200">
+              {error}
+            </div>
+          )}
+          {info && (
+            <div className="mb-3 rounded-lg border border-pink-500/50 bg-pink-950/50 p-3 text-sm text-ink">
+              {info}
+            </div>
+          )}
+
+          <button type="submit" disabled={submitting} className={`${BTN_PRIMARY} h-12 w-full text-base`}>
+            {submitting
+              ? mode === "link"
+                ? "Sending link…"
+                : "Signing in…"
+              : mode === "link"
+                ? "Email me a sign-in link"
+                : "Sign in"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMode((m) => (m === "link" ? "password" : "link"));
+              setError(null);
+              setInfo(null);
+            }}
+            className="mt-4 w-full text-sm font-bold text-ink-3 underline hover:text-ink"
+          >
+            {mode === "link"
+              ? "Prefer a password? Sign in with password"
+              : "Email me a sign-in link instead"}
+          </button>
+        </Card>
       </form>
     </div>
   );

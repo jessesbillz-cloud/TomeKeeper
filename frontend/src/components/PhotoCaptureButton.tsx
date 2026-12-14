@@ -310,7 +310,7 @@ export function PhotoCaptureButton({
         style={style}
         className={
           className ??
-          "border border-pink-400 text-pink-200 px-3 py-1 text-sm hover:bg-zinc-800 disabled:opacity-50"
+          "inline-flex h-10 items-center gap-1.5 rounded-lg border border-card-edge bg-card px-3 text-sm font-bold text-ink shadow-tile transition-[box-shadow,transform] hover:shadow-tile-hover active:translate-y-px active:shadow-press disabled:opacity-50"
         }
       >
         {buttonLabel}

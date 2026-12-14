@@ -66,12 +66,13 @@ export function NotifyToggle({
           : "Get a phone notification at 8 AM Pacific on the day of this event"
       }
       className={[
-        "px-2 py-0.5 text-xs border inline-flex items-center gap-1 disabled:opacity-50",
+        // Same depth as every other button (Dec 2026 redesign).
+        "inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-bold transition-[box-shadow,transform] active:translate-y-px disabled:opacity-50",
         on
           ? past
-            ? "bg-zinc-800 text-pink-400 border-zinc-600"
-            : "bg-pink-500 text-black border-pink-400"
-          : "bg-zinc-900 text-pink-300 border-zinc-700 hover:bg-zinc-800",
+            ? "border border-card-edge bg-card text-ink-3 shadow-tile"
+            : "bg-pink-500 text-black shadow-primary"
+          : "border border-card-edge bg-card text-ink shadow-tile hover:shadow-tile-hover active:shadow-press",
         className,
       ].join(" ")}
     >

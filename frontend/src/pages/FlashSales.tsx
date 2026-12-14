@@ -6,21 +6,9 @@ import { flashSaleTargetFor } from "../lib/alerts";
 import { useAlerts } from "../lib/alertsContext";
 import { del, getAll, patch, post } from "../lib/api";
 import type { FlashSale, FlashSaleStatus } from "../lib/types";
-
-/**
- * The same outcome chips Janelle gets on the calendar day-detail rows, so she
- * can mark a sale Purchased / No buy / Pre-order right here on the FlashSales
- * screen too. `value` lands in `flash_sales.status` (enforced by the DB CHECK
- * constraint); `label` is what she sees. Tapping the active chip clears it.
- */
-const STATUS_OPTIONS: ReadonlyArray<{
-  value: FlashSaleStatus;
-  label: string;
-}> = [
-  { value: "purchased", label: "Purchased" },
-  { value: "no_buy", label: "No buy" },
-  { value: "preorder", label: "Pre-order" },
-];
+import { BTN_PRIMARY, BTN_SECONDARY, Card, FIELD } from "../ui/Card";
+import { LogCard, LogFolds, LogRow } from "../ui/log/Log";
+import { StatusButtons } from "../ui/StatusButtons";
 
 type Form = {
   shop: string;
@@ -58,9 +46,6 @@ const EMPTY: Form = {
   notify: false,
 };
 
-const INPUT_DARK =
-  "w-full border border-zinc-700 bg-zinc-900 text-pink-100 placeholder:text-pink-500/60 px-2 py-1 focus:outline focus:outline-2 focus:outline-pink-400 focus:-outline-offset-1";
-
 function toISO(local: string): string | null {
   if (!local) return null;
   const d = new Date(local);
@@ -75,23 +60,6 @@ function fromISO(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
     d.getDate(),
   )}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/**
- * Display formatter — the single local calendar day a sale opens on, e.g.
- * "Jul 17, 2026". One date, no time, no `start → end` range: a sale that
- * runs three weeks reads as its start day, and a same-day sale no longer
- * reads as the useless "Jul 17, 12:00 AM → Jul 17, 9:00 PM". Mirrors
- * `saleDayLabel` in Home.tsx so the two surfaces stay identical.
- */
-function fromISODisplay(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
 }
 
 /** Strip the time component of a datetime-local string -> "YYYY-MM-DD". */
@@ -456,29 +424,33 @@ export function FlashSales() {
     }
   }
 
+  const todayKey = localDay(new Date().toISOString());
+  const LABEL = "mb-1 block text-sm font-bold text-ink-2";
+
   return (
-    <div>
+    <div className="pb-24">
       {/* Sticky page header. When the iOS datetime-local picker pops up it
           covers the bottom half of the viewport — by sticking this row to
           the top, the Save button (mounted here when the form is open)
           stays tappable regardless of which input is focused or how far
           the user has scrolled inside the form. */}
-      <div className="sticky top-0 z-20 -mx-4 px-4 py-2 bg-black border-b border-zinc-800 flex items-center justify-between mb-3">
-        <h1 className="text-base font-semibold text-pink-200">
-          {editingId ? "Edit flash sale" : "Flash sales"}
+      <div className="sticky top-0 z-20 -mx-4 mb-4 flex items-center justify-between gap-2 border-b-[3px] border-pink-500 bg-page px-4 py-2 shadow-[0_6px_14px_rgba(0,0,0,.7)]">
+        <h1 className="min-w-0 truncate text-xl font-bold text-ink">
+          {editingId ? "Edit flash sale" : adding ? "New flash sale" : "Flash sales"}
         </h1>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           {adding && (
             <button
               type="submit"
               form="flash-sale-form"
               disabled={saving}
-              className="bg-pink-500 text-black px-3 py-1 text-sm hover:bg-pink-400 disabled:opacity-50"
+              className={`${BTN_PRIMARY} h-11 px-4`}
             >
               {saving ? "Saving…" : "Save"}
             </button>
           )}
           <button
+            type="button"
             onClick={() => {
               if (adding) {
                 setAdding(false);
@@ -488,12 +460,7 @@ export function FlashSales() {
                 setAdding(true);
               }
             }}
-            className={[
-              "px-3 py-1 text-sm",
-              adding
-                ? "border border-zinc-700 text-pink-300 hover:bg-zinc-800"
-                : "bg-pink-500 text-black hover:bg-pink-400",
-            ].join(" ")}
+            className={adding ? `${BTN_SECONDARY} h-11 px-4` : `${BTN_PRIMARY} h-11 px-4`}
           >
             {adding ? "Cancel" : "+ Add flash sale"}
           </button>
@@ -501,26 +468,20 @@ export function FlashSales() {
       </div>
 
       {!adding && (
-        <div className="flex items-center gap-2 mb-3">
+        <div className="mb-4 inline-grid grid-cols-2 gap-2">
           <button
+            type="button"
+            aria-pressed={!showActiveOnly}
             onClick={() => setShowActiveOnly(false)}
-            className={[
-              "text-xs px-2 py-0.5 border",
-              !showActiveOnly
-                ? "border-pink-400 bg-pink-500 text-black"
-                : "bg-zinc-900 text-pink-300 border-zinc-700 hover:bg-zinc-800",
-            ].join(" ")}
+            className={!showActiveOnly ? `${BTN_PRIMARY} h-10 px-4 text-sm` : `${BTN_SECONDARY} h-10 px-4 text-sm`}
           >
             All
           </button>
           <button
+            type="button"
+            aria-pressed={showActiveOnly}
             onClick={() => setShowActiveOnly(true)}
-            className={[
-              "text-xs px-2 py-0.5 border",
-              showActiveOnly
-                ? "border-pink-400 bg-pink-500 text-black"
-                : "bg-zinc-900 text-pink-300 border-zinc-700 hover:bg-zinc-800",
-            ].join(" ")}
+            className={showActiveOnly ? `${BTN_PRIMARY} h-10 px-4 text-sm` : `${BTN_SECONDARY} h-10 px-4 text-sm`}
           >
             Active now
           </button>
@@ -528,289 +489,229 @@ export function FlashSales() {
       )}
 
       {adding && (
-        <form
-          id="flash-sale-form"
-          onSubmit={onAdd}
-          className="card p-3 mb-3 grid grid-cols-2 gap-2 text-sm"
-        >
-          <label className="block">
-            <span className="block text-xs text-pink-400">Shop *</span>
-            <input
-              required
-              value={form.shop}
-              onChange={(e) => setForm({ ...form, shop: e.target.value })}
-              list="flash-sale-shops"
-              autoComplete="off"
-              className={INPUT_DARK}
-            />
-            {/* Her own shops as she types (Dec 14, 2026): she was retyping
-                them every time, and Fairyloot / fairyloot, Rip / RIP, Lit
-                Haven / Lithaven ended up as different shops. */}
-            <datalist id="flash-sale-shops">
-              {shopNames.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-          </label>
-          <label className="block">
-            <span className="block text-xs text-pink-400">Title</span>
-            <input
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className={INPUT_DARK}
-            />
-          </label>
-          {/* Single-day toggle — when ON, the sale is treated as one
-              calendar day (midnight to 23:59 in the user's local time)
-              and shows up on a single day on the calendar. */}
-          <label className="col-span-2 flex items-center gap-2 text-xs text-pink-300">
-            <input
-              type="checkbox"
-              checked={form.all_day}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setForm((f) => {
-                  if (next) {
-                    // Switching to all-day: prefer the date out of starts_at if
-                    // we have one, else today.
-                    const day =
-                      f.day ||
-                      (f.starts_at ? f.starts_at.slice(0, 10) : "") ||
-                      new Date().toISOString().slice(0, 10);
-                    return { ...f, all_day: true, day };
-                  }
-                  // Switching off all-day: seed start/end from the day so the
-                  // user doesn't see two empty time pickers.
-                  if (f.day && !f.starts_at) {
-                    return {
-                      ...f,
-                      all_day: false,
-                      starts_at: `${f.day}T12:00`,
-                      ends_at: `${f.day}T20:00`,
-                    };
-                  }
-                  return { ...f, all_day: false };
-                });
-              }}
-              className="accent-pink-500"
-            />
-            <span>1-day sale (no times — runs for that whole day)</span>
-          </label>
-          {form.all_day ? (
-            <label className="block col-span-2">
-              <span className="block text-xs text-pink-400">Day *</span>
+        <Card padded className="mb-4">
+          <form id="flash-sale-form" onSubmit={onAdd} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className={LABEL}>Shop *</span>
               <input
-                type="date"
                 required
-                value={form.day}
-                onChange={(e) => setForm({ ...form, day: e.target.value })}
-                className={INPUT_DARK}
+                value={form.shop}
+                onChange={(e) => setForm({ ...form, shop: e.target.value })}
+                list="flash-sale-shops"
+                autoComplete="off"
+                className={`${FIELD} h-12 w-full`}
+              />
+              {/* Her own shops as she types (Dec 14, 2026): she was retyping
+                  them every time, and Fairyloot / fairyloot, Rip / RIP, Lit
+                  Haven / Lithaven ended up as different shops. */}
+              <datalist id="flash-sale-shops">
+                {shopNames.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </label>
+            <label className="block">
+              <span className={LABEL}>Title</span>
+              <input
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                className={`${FIELD} h-12 w-full`}
               />
             </label>
-          ) : (
-            <>
-              <label className="block">
-                <span className="block text-xs text-pink-400">Starts *</span>
-                <input
-                  type="datetime-local"
-                  required
-                  value={form.starts_at}
-                  onChange={(e) =>
-                    setForm({ ...form, starts_at: e.target.value })
-                  }
-                  className={INPUT_DARK}
-                />
-              </label>
-              <label className="block">
-                <span className="block text-xs text-pink-400">Ends *</span>
-                <input
-                  type="datetime-local"
-                  required
-                  value={form.ends_at}
-                  onChange={(e) =>
-                    setForm({ ...form, ends_at: e.target.value })
-                  }
-                  className={INPUT_DARK}
-                />
-              </label>
-            </>
-          )}
-          <label className="block col-span-2">
-            <span className="block text-xs text-pink-400">Notes</span>
-            <textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              rows={2}
-              className={INPUT_DARK}
-            />
-          </label>
-          {/* Notify me — set it while entering the sale, not afterwards.
-              The alert is attached to the row as part of Save. */}
-          <label className="col-span-2 flex items-start gap-2 text-xs text-pink-300 border border-zinc-800 bg-zinc-900/60 p-2">
-            <input
-              type="checkbox"
-              checked={form.notify}
-              onChange={(e) => setForm({ ...form, notify: e.target.checked })}
-              className="accent-pink-500 mt-0.5"
-            />
-            <span>
-              <span className="text-pink-200">Notify me about this</span>
-              <span className="block text-pink-500">
-                A banner on your phone at 8 AM Pacific on the day of the sale.
-              </span>
-            </span>
-          </label>
-          {/* The same Purchased / No buy / Pre-order buttons as the main
-              dashboard, right here on the entry screen. Tapping the active
-              one clears it back to undecided. */}
-          <div className="col-span-2">
-            <span className="block text-xs text-pink-400 mb-1">Mark</span>
-            <div className="flex flex-wrap gap-1.5">
-              {STATUS_OPTIONS.map((opt) => {
-                const active = form.status === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() =>
-                      setForm({
-                        ...form,
-                        status: active ? null : opt.value,
-                      })
+            {/* Single-day toggle — when ON, the sale is treated as one
+                calendar day (midnight to 23:59 in the user's local time)
+                and shows up on a single day on the calendar. */}
+            <label className="flex min-h-[44px] items-center gap-3 text-base text-ink sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={form.all_day}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setForm((f) => {
+                    if (next) {
+                      // Switching to all-day: prefer the date out of starts_at if
+                      // we have one, else today.
+                      const day =
+                        f.day ||
+                        (f.starts_at ? f.starts_at.slice(0, 10) : "") ||
+                        new Date().toISOString().slice(0, 10);
+                      return { ...f, all_day: true, day };
                     }
-                    aria-pressed={active}
-                    className={[
-                      "px-2 py-0.5 text-xs border",
-                      active
-                        ? "bg-pink-500 text-black border-pink-400"
-                        : "bg-zinc-900 text-pink-300 border-zinc-700 hover:bg-zinc-800",
-                    ].join(" ")}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
+                    // Switching off all-day: seed start/end from the day so the
+                    // user doesn't see two empty time pickers.
+                    if (f.day && !f.starts_at) {
+                      return {
+                        ...f,
+                        all_day: false,
+                        starts_at: `${f.day}T12:00`,
+                        ends_at: `${f.day}T20:00`,
+                      };
+                    }
+                    return { ...f, all_day: false };
+                  });
+                }}
+                className="h-6 w-6 shrink-0 accent-pink-500"
+              />
+              <span>1-day sale (no times — runs for that whole day)</span>
+            </label>
+            {form.all_day ? (
+              <label className="block sm:col-span-2">
+                <span className={LABEL}>Day *</span>
+                <input
+                  type="date"
+                  required
+                  value={form.day}
+                  onChange={(e) => setForm({ ...form, day: e.target.value })}
+                  className={`${FIELD} h-12 w-full`}
+                />
+              </label>
+            ) : (
+              <>
+                <label className="block">
+                  <span className={LABEL}>Starts *</span>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={form.starts_at}
+                    onChange={(e) => setForm({ ...form, starts_at: e.target.value })}
+                    className={`${FIELD} h-12 w-full`}
+                  />
+                </label>
+                <label className="block">
+                  <span className={LABEL}>Ends *</span>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={form.ends_at}
+                    onChange={(e) => setForm({ ...form, ends_at: e.target.value })}
+                    className={`${FIELD} h-12 w-full`}
+                  />
+                </label>
+              </>
+            )}
+            <label className="block sm:col-span-2">
+              <span className={LABEL}>Notes</span>
+              <textarea
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                rows={2}
+                className={`${FIELD} w-full`}
+              />
+            </label>
+            {/* Notify me — set it while entering the sale, not afterwards.
+                The alert is attached to the row as part of Save. */}
+            <label className="flex items-start gap-3 rounded-lg border border-card-edge bg-card-head p-3 sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={form.notify}
+                onChange={(e) => setForm({ ...form, notify: e.target.checked })}
+                className="mt-0.5 h-6 w-6 shrink-0 accent-pink-500"
+              />
+              <span>
+                <span className="block text-base font-bold text-ink">Notify me about this</span>
+                <span className="block text-sm text-ink-3">
+                  A banner on your phone at 8 AM Pacific on the day of the sale.
+                </span>
+              </span>
+            </label>
+            {/* The same Purchased / No buy / Pre-order buttons as the main
+                dashboard, right here on the entry screen. Tapping the active
+                one clears it back to undecided. */}
+            <div className="sm:col-span-2">
+              <span className={LABEL}>Mark</span>
+              <StatusButtons
+                value={form.status}
+                onChange={(next) => setForm({ ...form, status: next })}
+              />
             </div>
-          </div>
-          <div className="col-span-2 flex gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="bg-pink-500 text-black px-3 py-1 text-sm hover:bg-pink-400 disabled:opacity-50"
-            >
-              {saving ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </form>
+            <div className="sm:col-span-2">
+              <button type="submit" disabled={saving} className={`${BTN_PRIMARY} h-12 w-full px-4 sm:w-auto`}>
+                {saving ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </form>
+        </Card>
       )}
 
       {error && (
-        <p className="text-sm text-red-300 border border-red-800 bg-red-950/40 p-2 mb-3">
+        <p className="mb-4 rounded-lg border border-red-700 bg-red-950/60 p-3 text-base text-red-200">
           {error}
         </p>
       )}
 
-      {loading && <p className="text-sm text-pink-400">Loading…</p>}
+      {loading && <p className="text-base text-ink-2">Loading…</p>}
 
       {!loading && displaySales.length === 0 && !adding && (
-        <p className="text-sm text-pink-400">
+        <p className="text-base text-ink-2">
           {sales.length === 0
-            ? "No flash sales logged yet. Click Add flash sale above."
+            ? "No flash sales logged yet. Tap Add flash sale above."
             : "No upcoming flash sales. Past sales are hidden."}
         </p>
       )}
 
       {!adding && displaySales.length > 0 && (
-        <div className="card divide-y divide-zinc-800">
-          {displaySales.map((s) => (
-            <div
-              key={s.id}
-              ref={(el) => {
-                if (el) rowRefs.current.set(s.id, el);
-                else rowRefs.current.delete(s.id);
-              }}
-              className={[
-                "px-3 py-2 flex items-center gap-3 text-sm",
-                highlightId === s.id
-                  ? "ring-2 ring-pink-400 ring-inset bg-zinc-900"
-                  : "",
-              ].join(" ")}
-            >
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-pink-200">{s.title ?? s.shop}</div>
-                {/* Stacked meta — shop, day, link each on their own line.
-                    Matches the calendar day-detail row exactly so the two
-                    surfaces read identically regardless of string length. */}
-                <div className="text-xs text-pink-400">{s.shop}</div>
-                <div className="text-xs text-pink-400">
-                  {fromISODisplay(s.starts_at)}
-                </div>
-                {s.url && (
-                  <div className="text-xs">
-                    <a
-                      href={s.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-pink-300 underline"
-                    >
-                      link
-                    </a>
-                  </div>
-                )}
-                {s.notes && (
-                  <div className="text-xs text-pink-500 truncate">
-                    {s.notes}
-                  </div>
-                )}
-                {/* Bell — same control, same meaning, as on the calendar. */}
-                <div className="mt-1">
-                  <NotifyToggle target={flashSaleTargetFor(s)} />
-                </div>
-                {/* Outcome chips — same Purchased / No buy / Pre-order
-                    controls as the calendar day-detail rows, so Janelle can
-                    mark a buy/pre-order right here without bouncing back to
-                    the calendar. Tapping the active chip clears it. */}
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {STATUS_OPTIONS.map((opt) => {
-                    const active = s.status === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() =>
-                          void setStatus(s.id, active ? null : opt.value)
-                        }
-                        aria-pressed={active}
-                        className={[
-                          "px-2 py-0.5 text-xs border",
-                          active
-                            ? "bg-pink-500 text-black border-pink-400"
-                            : "bg-zinc-900 text-pink-300 border-zinc-700 hover:bg-zinc-800",
-                        ].join(" ")}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
+        <LogCard
+          title={
+            <>
+              {showActiveOnly ? "Active now" : "Upcoming"}{" "}
+              <span className="font-normal text-ink-3">{displaySales.length}</span>
+            </>
+          }
+        >
+          <LogFolds
+            rows={displaySales}
+            dayOf={(s) => localDay(s.starts_at)}
+            today={todayKey}
+            newestFirst={false}
+            openMonth={
+              highlightId
+                ? localDay(displaySales.find((s) => s.id === highlightId)?.starts_at ?? "").slice(0, 7) || undefined
+                : initialStarts
+                  ? initialStarts.slice(0, 7)
+                  : undefined
+            }
+            row={(s, odd) => (
+              <div
+                ref={(el) => {
+                  if (el) rowRefs.current.set(s.id, el);
+                  else rowRefs.current.delete(s.id);
+                }}
+                className={highlightId === s.id ? "ring-[3px] ring-inset ring-pink-400" : ""}
+              >
+                <LogRow
+                  odd={odd}
+                  left={s.shop}
+                  title={s.title ?? s.shop}
+                  note={s.notes}
+                  action={
+                    <div className="space-y-2">
+                      {/* Outcome — same Purchased / No buy / Pre-order buttons
+                          as the calendar's day log; tapping the lit one
+                          clears it. */}
+                      <StatusButtons value={s.status} onChange={(next) => void setStatus(s.id, next)} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Bell — same control, same meaning, as on the calendar. */}
+                        <NotifyToggle target={flashSaleTargetFor(s)} />
+                        {s.url && (
+                          <a href={s.url} target="_blank" rel="noreferrer" className={`${BTN_SECONDARY} h-10 px-3 text-sm`}>
+                            Link
+                          </a>
+                        )}
+                        <span className="flex-1" />
+                        <button type="button" onClick={() => startEdit(s)} className={`${BTN_SECONDARY} h-10 px-3 text-sm`}>
+                          Edit
+                        </button>
+                        <button type="button" onClick={() => void remove(s.id)} className={`${BTN_SECONDARY} h-10 px-3 text-sm`}>
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  }
+                />
               </div>
-              <div className="flex gap-1 shrink-0">
-                <button
-                  onClick={() => startEdit(s)}
-                  className="text-xs border border-pink-400 text-pink-200 px-2 py-0.5 hover:bg-zinc-800"
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => void remove(s.id)}
-                  className="text-xs border border-zinc-700 text-pink-300 px-2 py-0.5 hover:bg-zinc-800"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+            )}
+          />
+        </LogCard>
       )}
     </div>
   );
