@@ -14,6 +14,7 @@ import { get, getAll, patch } from "../lib/api";
 import { useSelectedDay } from "../lib/selectedDayContext";
 import type { CalendarEvent, FlashSale, FlashSaleStatus } from "../lib/types";
 import { BTN_PRIMARY, BTN_SECONDARY, Card, FIELD } from "../ui/Card";
+import { StatusButtons } from "../ui/StatusButtons";
 import { StatusPill } from "../ui/StatusPill";
 import { dayName, LogCard, LogFolds, LogRow } from "../ui/log/Log";
 
@@ -957,9 +958,11 @@ export function Home() {
                         odd={odd}
                         left={s.shop}
                         title={s.title ?? s.shop}
-                        chip={s.status ? <StatusPill status={s.status} /> : null}
+                        chip={null}
+                        note={s.notes}
                         muted={new Date(s.ends_at).getTime() < Date.now()}
                         onOpen={() => setSheet({ kind: "sale", id: s.id })}
+                        action={<StatusButtons value={s.status} onChange={(next) => void setSearchResultStatus(s.id, next)} />}
                       />
                     )}
                   />
@@ -986,8 +989,20 @@ export function Home() {
                     left={ev.shop ?? KIND_WORD[ev.type]}
                     under={ev.type === "flash_sale" ? undefined : KIND_WORD[ev.type]}
                     title={ev.title}
-                    chip={ev.status ? <StatusPill status={ev.status} /> : null}
+                    chip={ev.type === "flash_sale" ? null : ev.status ? <StatusPill status={ev.status} /> : null}
+                    note={ev.notes}
                     onOpen={() => setSheet({ kind: "event", key: eventKey(ev, i) })}
+                    action={
+                      ev.type === "flash_sale" && ev.flash_sale_id ? (
+                        <StatusButtons
+                          value={ev.status}
+                          onChange={(next) => {
+                            void setFlashSaleStatus(ev.flash_sale_id!, next);
+                            setSearchResultStatusLocal(ev.flash_sale_id!, next);
+                          }}
+                        />
+                      ) : undefined
+                    }
                   />
                 </li>
               ))}

@@ -153,6 +153,8 @@ export function LogRow({
   odd,
   onOpen,
   muted = false,
+  note,
+  action,
 }: {
   left: ReactNode;
   under?: ReactNode;
@@ -162,6 +164,11 @@ export function LogRow({
   onOpen?: () => void;
   /** An item that's over (an ended sale): its words a step quieter. */
   muted?: boolean;
+  /** Her own note, under the title (she writes one on 4 of 5 sales). */
+  note?: string | null;
+  /** The line's own buttons, done right there without opening anything
+   *  (the status buttons: she marks a sale ~3 s after opening the app). */
+  action?: ReactNode;
 }) {
   // Wide screens: who | title | chip across one line. A phone: the title on
   // top in bold, who under it, the chip on the right, so neither gets cut short.
@@ -185,15 +192,28 @@ export function LogRow({
   const cls = `flex min-h-[56px] w-full items-center gap-3 border-b border-card-edge/70 px-4 py-2 text-left last:border-b-0 ${
     odd ? "bg-band" : ""
   }`;
-  return onOpen ? (
+  const extra =
+    note || action ? (
+      <div className={`border-b border-card-edge/70 px-4 pb-2.5 last:border-b-0 ${odd ? "bg-band" : ""}`}>
+        {note && <p className="mb-2 truncate text-sm text-ink-3">{note}</p>}
+        {action}
+      </div>
+    ) : null;
+  const line = onOpen ? (
     <button
       type="button"
       onClick={onOpen}
-      className={`${cls} hover:bg-white/[0.04] active:bg-pink-500/10 focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-pink-300`}
+      className={`${cls} ${extra ? "!border-b-0" : ""} hover:bg-white/[0.04] active:bg-pink-500/10 focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-pink-300`}
     >
       {body}
     </button>
   ) : (
-    <div className={cls}>{body}</div>
+    <div className={`${cls} ${extra ? "!border-b-0" : ""}`}>{body}</div>
+  );
+  return (
+    <>
+      {line}
+      {extra}
+    </>
   );
 }
