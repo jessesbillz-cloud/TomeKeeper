@@ -73,14 +73,8 @@ export function Layout() {
             <NavLink to="/library" className={navLinkClass}>
               Library
             </NavLink>
-            <NavLink to="/assistant" className={navLinkClass}>
-              Assistant
-            </NavLink>
             <NavLink to="/flash-sales" className={navLinkClass}>
               Flash sales
-            </NavLink>
-            <NavLink to="/subscriptions" className={navLinkClass}>
-              Subscriptions
             </NavLink>
           </nav>
         </div>

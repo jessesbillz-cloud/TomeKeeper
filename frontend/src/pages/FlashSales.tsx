@@ -133,6 +133,25 @@ export function FlashSales() {
   const addRequested = searchParams.get("add") === "1";
 
   const [sales, setSales] = useState<FlashSale[]>([]);
+  // Her shops, most-used first, one spelling each (the one she uses most).
+  const shopNames = useMemo(() => {
+    const byKey = new Map<string, Map<string, number>>();
+    for (const sale of sales) {
+      const key = sale.shop.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (!key) continue;
+      const spellings = byKey.get(key) ?? new Map<string, number>();
+      spellings.set(sale.shop, (spellings.get(sale.shop) ?? 0) + 1);
+      byKey.set(key, spellings);
+    }
+    return [...byKey.values()]
+      .map((sp) => {
+        const [best] = [...sp.entries()].sort((x, y) => y[1] - x[1]);
+        const total = [...sp.values()].reduce((n, c) => n + c, 0);
+        return { name: best[0], total };
+      })
+      .sort((x, y) => y.total - x.total || x.name.localeCompare(y.name))
+      .map((x) => x.name);
+  }, [sales]);
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -520,8 +539,18 @@ export function FlashSales() {
               required
               value={form.shop}
               onChange={(e) => setForm({ ...form, shop: e.target.value })}
+              list="flash-sale-shops"
+              autoComplete="off"
               className={INPUT_DARK}
             />
+            {/* Her own shops as she types (Dec 14, 2026): she was retyping
+                them every time, and Fairyloot / fairyloot, Rip / RIP, Lit
+                Haven / Lithaven ended up as different shops. */}
+            <datalist id="flash-sale-shops">
+              {shopNames.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
           </label>
           <label className="block">
             <span className="block text-xs text-pink-400">Title</span>

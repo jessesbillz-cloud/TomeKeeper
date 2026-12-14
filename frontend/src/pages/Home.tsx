@@ -409,8 +409,18 @@ export function Home() {
   }, [statusFilter, filterResults]);
 
   // Which control owns the results panel right now.
-  const resultsMode: "search" | "filter" | null =
-    trimmedQuery !== "" ? "search" : statusFilter !== null ? "filter" : null;
+  // Janelle, Dec 14: "When in select one it only gives current and future, I
+  // want to see past too." Picking shops in Filter shops also lists every sale
+  // from those shops, past and upcoming, in the results panel; the calendar
+  // alone only ever showed the month on screen.
+  const resultsMode: "search" | "filter" | "shops" | null =
+    trimmedQuery !== ""
+      ? "search"
+      : statusFilter !== null
+        ? "filter"
+        : activeShops !== null
+          ? "shops"
+          : null;
 
   const activeFilterLabel =
     STATUS_FILTER_OPTIONS.find((o) => o.value === statusFilter)?.label ?? "";
@@ -545,15 +555,27 @@ export function Home() {
     };
   }, [currentMonth]);
 
+  // Every shop she has a sale with, not just the ones in the month on
+  // screen, so a shop with only past sales can still be picked.
   const shops = useMemo(() => {
     const seen = new Set<string>();
     for (const ev of events) seen.add(shopKey(ev.shop));
+    for (const s of allSales ?? []) seen.add(shopKey(s.shop));
     return Array.from(seen).sort((a, b) => {
       if (a === UNKNOWN_SHOP) return 1;
       if (b === UNKNOWN_SHOP) return -1;
       return a.localeCompare(b);
     });
-  }, [events]);
+  }, [events, allSales]);
+
+  // All of the picked shops' sales, past and upcoming, in the chosen order.
+  const shopResults = useMemo<FlashSale[] | null>(() => {
+    if (activeShops === null || allSales === null) return null;
+    return sortSales(
+      allSales.filter((s) => activeShops.has(shopKey(s.shop))),
+      sortDir,
+    );
+  }, [activeShops, allSales, sortDir]);
 
   const isShopActive = (key: string) =>
     activeShops === null ? true : activeShops.has(key);
@@ -563,6 +585,7 @@ export function Home() {
   // last one goes back to all shops. Jesse's rule: never make her un-click
   // every other shop to get to the one she wants.
   const toggleShop = (key: string) => {
+    void ensureSalesLoaded();
     setActiveShops((prev) => {
       const next = new Set(prev ?? []);
       if (next.has(key)) next.delete(key);
@@ -728,7 +751,12 @@ export function Home() {
           summary shows "(N/M)" when a filter is active so the user can
           tell at a glance whether something's hidden. */}
       {shops.length > 0 && (
-        <details className="mb-3 group">
+        <details
+          className="mb-3 group"
+          onToggle={(e) => {
+            if ((e.currentTarget as HTMLDetailsElement).open) void ensureSalesLoaded();
+          }}
+        >
           <summary className="list-none [&::-webkit-details-marker]:hidden inline-flex items-center gap-1.5 cursor-pointer text-xs px-2 py-0.5 border border-zinc-700 bg-zinc-900 text-pink-300 hover:bg-zinc-800 select-none">
             <span
               aria-hidden
@@ -1004,7 +1032,20 @@ export function Home() {
         <div className="mt-4">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold text-pink-200">
-              {resultsMode === "search" ? (
+              {resultsMode === "shops" ? (
+                <>
+                  {Array.from(activeShops ?? [])
+                    .map((k) => (k === UNKNOWN_SHOP ? "Other" : k))
+                    .join(", ")}
+                  {shopResults && (
+                    <span className="text-pink-500"> ({shopResults.length})</span>
+                  )}
+                  <span className="text-pink-400">
+                    {" "}
+                    · {sortDir === "asc" ? "oldest first" : "newest first"}
+                  </span>
+                </>
+              ) : resultsMode === "search" ? (
                 <>
                   Search results
                   <span className="text-pink-400"> for “{trimmedQuery}”</span>
@@ -1032,7 +1073,7 @@ export function Home() {
               )}
             </h2>
             <button
-              onClick={clearResults}
+              onClick={() => (resultsMode === "shops" ? setActiveShops(null) : clearResults())}
               className="text-xs border border-zinc-700 text-pink-300 px-2 py-0.5 hover:bg-zinc-800"
             >
               Clear
@@ -1048,6 +1089,15 @@ export function Home() {
             <p className="text-sm text-red-300 border border-red-800 bg-red-950/40 p-2">
               {searchError}
             </p>
+          )}
+
+          {/* --- Picked shops: every sale from them, past included --- */}
+          {!searchError && resultsMode === "shops" && shopResults && (
+            <SaleResultsList
+              sales={shopResults}
+              onOpen={(id) => navigate(`/flash-sales?id=${id}`)}
+              onSetStatus={(id, next) => void setSearchResultStatus(id, next)}
+            />
           )}
 
           {/* --- Title search: single flat list --- */}

@@ -1,5 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+/** Assistant, Subscriptions and Publisher sales: off, code kept (Dec 14, 2026). */
+const TURNED_OFF = true;
+
 import { AuthGate } from "./components/AuthGate";
 import { Layout } from "./components/Layout";
 import { AlertsProvider } from "./lib/alertsContext";
@@ -25,15 +28,19 @@ export function App() {
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<Home />} />
-              <Route path="assistant" element={<Assistant />} />
+              {/* Turned off Dec 14, 2026 (Jesse): she has never used these.
+                  The code stays; flip TURNED_OFF to bring them back. */}
+              {!TURNED_OFF && <Route path="assistant" element={<Assistant />} />}
               <Route path="library" element={<Library />} />
               <Route path="capture" element={<Capture />} />
               <Route path="flash-sales" element={<FlashSales />} />
-              <Route path="subscriptions" element={<Subscriptions />} />
-              <Route
-                path="publisher-sales-events"
-                element={<PublisherSalesEvents />}
-              />
+              {!TURNED_OFF && <Route path="subscriptions" element={<Subscriptions />} />}
+              {!TURNED_OFF && (
+                <Route
+                  path="publisher-sales-events"
+                  element={<PublisherSalesEvents />}
+                />
+              )}
               <Route path="editions/:id" element={<EditionDetail />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
