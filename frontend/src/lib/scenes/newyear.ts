@@ -1,6 +1,6 @@
 /**
- * New Year's, Dec 26 → Jan 1 — four stages (see NEW_YEAR_STAGES in
- * ../holidays.ts):
+ * New Year's, Dec 26 → Jan 1 (see NEW_YEAR_STAGES in ../holidays.ts). Dec 26
+ * is the wreck (./wreck.ts); the core stages below come one index later:
  *
  *   0 sparkle        faint gold and silver glitter drifting down
  *   1 warm-up        + now and then a small firework high on the screen
@@ -26,6 +26,7 @@ import {
   vignette,
 } from "./kit";
 import { sparkle } from "./patriotic";
+import { createWreckScene } from "./wreck";
 
 const SOFT = {
   glitter: 0.65,
@@ -81,7 +82,17 @@ interface Bubble {
 /** Seconds between bursts, per stage. Stage 0 has none. */
 const BURST_GAP: Array<[number, number] | null> = [null, [4, 7], [2, 3.5], [0.9, 1.8]];
 
-export function createNewYearScene(
+/**
+ * Stage 0 is Dec 26's wreck (./wreck.ts), which hands off to the sparkle.
+ * The stages below it are the New Year's core, one index down.
+ */
+export function createNewYearScene(ctx: CanvasRenderingContext2D, stage: number): Scene {
+  return stage <= 0
+    ? createWreckScene(ctx, () => createNewYearCore(ctx, 0))
+    : createNewYearCore(ctx, stage - 1);
+}
+
+function createNewYearCore(
   ctx: CanvasRenderingContext2D,
   stage: number,
 ): Scene {

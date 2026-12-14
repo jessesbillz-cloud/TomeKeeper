@@ -222,7 +222,8 @@ const CHRISTMAS_STAGES: readonly StageDef[] = [
 
 /** New Year's, Dec 26 → Jan 1. Dec 31 is its own stage. */
 const NEW_YEAR_STAGES: readonly StageDef[] = [
-  { label: "sparkle", from: 6, tagline: "Out with the old…" },
+  { label: "wreck", from: 6, tagline: "Out with the old…" },
+  { label: "sparkle", from: 5, tagline: "Out with the old…" },
   { label: "warm-up", from: 3, tagline: "The fireworks are warming up…" },
   { label: "new-years-eve", from: 1, tagline: "Last night of the year! 🥂" },
   {
