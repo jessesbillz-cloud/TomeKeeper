@@ -25,11 +25,11 @@ import {
   drawPresent,
   drawReindeer,
   drawSleigh,
-  drawSnowman,
   drawTree,
   drawWinterMoon,
   makeFlakeSprite,
 } from "./christmas-cast";
+import { drawSnowman } from "./snowman";
 import {
   type Drifter,
   type Scene,
