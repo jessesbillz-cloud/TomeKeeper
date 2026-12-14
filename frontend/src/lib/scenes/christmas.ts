@@ -21,14 +21,10 @@
 import {
   XMAS_GOLD,
   XMAS_RED,
-  drawLightString,
-  drawPresent,
-  drawReindeer,
-  drawSleigh,
-  drawTree,
-  drawWinterMoon,
   makeFlakeSprite,
 } from "./christmas-cast";
+import { drawLightString, drawPresent, drawTree } from "./xmas-lit";
+import { drawReindeer, drawSleigh, drawWinterMoon } from "./xmas-sky";
 import { drawSnowman } from "./snowman";
 import {
   type Drifter,
@@ -152,7 +148,7 @@ export function createChristmasScene(
       ];
       for (let i = 0; i < presentCount; i++) {
         const [gx, gw, gh, paper, ribbon] = gifts[i];
-        drawPresent(c, gx, base + 2, gw, gh, paper, ribbon);
+        drawPresent(c, gx, base + 2, gw, gh, paper, ribbon, t);
       }
     });
   }
