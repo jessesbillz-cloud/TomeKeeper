@@ -2,11 +2,14 @@
 // (ofRecord's status chip). One set of colors for every screen.
 import type { FlashSaleStatus } from "../lib/types";
 
-export const STATUS_LOOK: Record<FlashSaleStatus, { label: string; cls: string }> = {
-  purchased: { label: "Purchased", cls: "bg-emerald-400 text-black" },
-  no_buy: { label: "No buy", cls: "bg-zinc-400 text-black" },
-  preorder: { label: "Pre-order", cls: "bg-sky-400 text-black" },
+export const STATUS_LOOK: Record<FlashSaleStatus, { label: string; cls: string; bar: string }> = {
+  purchased: { label: "Purchased", cls: "bg-emerald-400 text-black", bar: "bg-emerald-400" },
+  no_buy: { label: "No buy", cls: "bg-zinc-400 text-black", bar: "bg-zinc-400" },
+  preorder: { label: "Pre-order", cls: "bg-sky-400 text-black", bar: "bg-sky-400" },
 };
+
+// A sale she has not marked yet, on the calendar.
+export const UNMARKED_BAR = "bg-pink-500";
 
 export function StatusPill({ status }: { status: FlashSaleStatus }) {
   const look = STATUS_LOOK[status];

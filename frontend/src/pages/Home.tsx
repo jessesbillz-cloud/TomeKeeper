@@ -15,7 +15,7 @@ import { useSelectedDay } from "../lib/selectedDayContext";
 import type { CalendarEvent, FlashSale, FlashSaleStatus } from "../lib/types";
 import { BTN_PRIMARY, BTN_SECONDARY, Card, FIELD } from "../ui/Card";
 import { StatusButtons } from "../ui/StatusButtons";
-import { StatusPill } from "../ui/StatusPill";
+import { STATUS_LOOK, StatusPill, UNMARKED_BAR } from "../ui/StatusPill";
 import { dayName, LogCard, LogFolds, LogRow } from "../ui/log/Log";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -23,37 +23,8 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // A shop with no name (orphan events) all share this slot. "_none" sorts last.
 const UNKNOWN_SHOP = "_none";
 
-// Shop palette tuned for a black background. Each entry has the dot color
-// (used on the calendar tile) and a chip pair for the filter strip / event
-// list. Backgrounds are darkened so they don't blow out on black.
-const SHOP_PALETTE: Array<{ dot: string; chip: string; ring: string }> = [
-  { dot: "bg-rose-400",    chip: "bg-rose-900/60 text-rose-200",       ring: "ring-rose-300" },
-  { dot: "bg-amber-400",   chip: "bg-amber-900/60 text-amber-200",     ring: "ring-amber-300" },
-  { dot: "bg-emerald-400", chip: "bg-emerald-900/60 text-emerald-200", ring: "ring-emerald-300" },
-  { dot: "bg-sky-400",     chip: "bg-sky-900/60 text-sky-200",         ring: "ring-sky-300" },
-  { dot: "bg-violet-400",  chip: "bg-violet-900/60 text-violet-200",   ring: "ring-violet-300" },
-  { dot: "bg-fuchsia-400", chip: "bg-fuchsia-900/60 text-fuchsia-200", ring: "ring-fuchsia-300" },
-  { dot: "bg-teal-400",    chip: "bg-teal-900/60 text-teal-200",       ring: "ring-teal-300" },
-  { dot: "bg-orange-400",  chip: "bg-orange-900/60 text-orange-200",   ring: "ring-orange-300" },
-];
-const NEUTRAL = {
-  dot: "bg-zinc-500",
-  chip: "bg-zinc-800 text-pink-300",
-  ring: "ring-zinc-500",
-};
-
 function shopKey(shop: string | null): string {
   return shop && shop.trim() ? shop : UNKNOWN_SHOP;
-}
-
-function shopColor(shop: string | null) {
-  if (!shop || !shop.trim()) return NEUTRAL;
-  // djb2-ish hash, stable across runs.
-  let h = 5381;
-  for (let i = 0; i < shop.length; i++) {
-    h = ((h << 5) + h + shop.charCodeAt(i)) >>> 0;
-  }
-  return SHOP_PALETTE[h % SHOP_PALETTE.length];
 }
 
 function startOfMonth(d: Date): Date {
@@ -746,7 +717,6 @@ export function Home() {
               All shops
             </button>
             {shops.map((key) => {
-              const c = shopColor(key === UNKNOWN_SHOP ? null : key);
               const on = isShopChipOn(key);
               return (
                 <button
@@ -755,7 +725,6 @@ export function Home() {
                   onClick={() => toggleShop(key)}
                   className={`${BTN_SECONDARY} h-9 px-3 text-sm ${on ? "!border-pink-400 ring-2 ring-pink-400/60" : ""}`}
                 >
-                  <span className={`inline-block h-2.5 w-2.5 rounded-full ${on ? c.dot : "bg-zinc-600"}`} />
                   {key === UNKNOWN_SHOP ? "Other" : key}
                 </button>
               );
@@ -872,7 +841,7 @@ export function Home() {
               const isToday = sameDay(d, today);
               const isSelected = sameDay(d, selectedDate);
               const dayEvents = eventsByDay.get(isoDate(d)) ?? [];
-              const dayShops = Array.from(new Set(dayEvents.map((ev) => shopKey(ev.shop))));
+              const daySales = dayEvents.filter((ev) => ev.type === "flash_sale");
               if (!inMonth) return <span key={d.toISOString()} aria-hidden className="min-h-[52px]" />;
               return (
                 <button
@@ -897,13 +866,13 @@ export function Home() {
                   >
                     {d.getDate()}
                   </span>
-                  {dayShops.length > 0 && (
+                  {daySales.length > 0 && (
                     <span className="mt-auto flex flex-col gap-0.5">
-                      {dayShops.slice(0, 4).map((sk) => (
+                      {daySales.slice(0, 4).map((ev, i) => (
                         <span
-                          key={sk}
-                          className={`block h-1.5 w-full ${shopColor(sk === UNKNOWN_SHOP ? null : sk).dot}`}
-                          title={sk === UNKNOWN_SHOP ? "Other" : sk}
+                          key={ev.flash_sale_id ?? i}
+                          className={`block h-1.5 w-full ${ev.status ? STATUS_LOOK[ev.status].bar : UNMARKED_BAR}`}
+                          title={`${ev.shop ?? ev.title}: ${ev.status ? STATUS_LOOK[ev.status].label : "Not marked"}`}
                         />
                       ))}
                     </span>
