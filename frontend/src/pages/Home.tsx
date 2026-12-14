@@ -558,17 +558,21 @@ export function Home() {
   const isShopActive = (key: string) =>
     activeShops === null ? true : activeShops.has(key);
 
+  // Chips start unselected ("All shops" is the lit one). Tapping a shop
+  // filters to just that shop; tapping more adds them. Un-tapping the
+  // last one goes back to all shops. Jesse's rule: never make her un-click
+  // every other shop to get to the one she wants.
   const toggleShop = (key: string) => {
     setActiveShops((prev) => {
-      const base = prev ?? new Set(shops);
-      const next = new Set(base);
+      const next = new Set(prev ?? []);
       if (next.has(key)) next.delete(key);
       else next.add(key);
-      if (next.size === shops.length) return null;
       if (next.size === 0) return null;
       return next;
     });
   };
+  const isShopChipOn = (key: string) =>
+    activeShops !== null && activeShops.has(key);
 
   const filteredEvents = useMemo(
     () => events.filter((ev) => isShopActive(shopKey(ev.shop))),
@@ -756,7 +760,7 @@ export function Home() {
             </button>
             {shops.map((key) => {
               const c = shopColor(key === UNKNOWN_SHOP ? null : key);
-              const on = isShopActive(key);
+              const on = isShopChipOn(key);
               return (
                 <button
                   key={key}
