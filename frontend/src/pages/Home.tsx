@@ -5,14 +5,17 @@ import {
   useState,
   type TouchEvent as ReactTouchEvent,
 } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
 import { HolidayTheme } from "../components/HolidayTheme";
-import { NotifyToggle } from "../components/NotifyToggle";
+import { ItemSheet, type SheetItem } from "../components/ItemSheet";
 import { calendarEventTarget, flashSaleTargetFor } from "../lib/alerts";
 import { get, getAll, patch } from "../lib/api";
 import { useSelectedDay } from "../lib/selectedDayContext";
 import type { CalendarEvent, FlashSale, FlashSaleStatus } from "../lib/types";
+import { BTN_PRIMARY, BTN_SECONDARY, Card, FIELD } from "../ui/Card";
+import { StatusPill } from "../ui/StatusPill";
+import { dayName, LogCard, LogFolds, LogRow } from "../ui/log/Log";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -88,56 +91,6 @@ function buildGrid(month: Date): Date[] {
 }
 
 /**
- * "May 4, 2026" from a `YYYY-MM-DD` calendar-day string.
- *
- * Parsed as a LOCAL day on purpose: `new Date("2026-05-04")` is UTC midnight,
- * which renders as May 3 anywhere west of Greenwich. Splitting the parts and
- * feeding them to the Date(y, m, d) constructor keeps the label identical to
- * the calendar tile the row was opened from.
- */
-function formatCalendarDay(ymd: string): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  if (!y || !m || !d) return "";
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-/**
- * The single calendar day a flash sale belongs to in the results list: the
- * day its window OPENS, in local time. Sales can run for weeks, but the list
- * shows one date, not a range — a three-week sale reads as its start day and
- * nothing else. Matches `starts_at`, which is also the sort key.
- */
-function saleDayLabel(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-/**
- * The three click-box options for marking a flash-sale outcome. Rendered
- * inline on every `flash_sale` day-detail row so Janelle can decide right
- * from the calendar without bouncing to /flash-sales. `value` is what
- * lands in `flash_sales.status` (and what the DB CHECK constraint
- * enforces); `label` is what she sees.
- */
-const STATUS_OPTIONS: ReadonlyArray<{
-  value: FlashSaleStatus;
-  label: string;
-}> = [
-  { value: "purchased", label: "Purchased" },
-  { value: "no_buy", label: "No buy" },
-  { value: "preorder", label: "Pre-order" },
-];
-
-/**
  * Status-filter dropdown options. "all" is a UI-only sentinel — it is NOT a
  * value that exists in `flash_sales.status`, so it must never be sent to the
  * API. Everything else maps 1:1 onto the DB CHECK constraint values
@@ -185,84 +138,6 @@ function sortSales(rows: readonly FlashSale[], dir: SortDir): FlashSale[] {
  * one navigation behavior. Used for flat lists (search, All / Purchased /
  * No Buy) and once per section for the Upcoming/Past pre-order split.
  */
-function SaleResultsList({
-  sales,
-  onOpen,
-  onSetStatus,
-}: {
-  sales: readonly FlashSale[];
-  onOpen: (id: string) => void;
-  onSetStatus: (id: string, next: FlashSaleStatus | null) => void;
-}) {
-  return (
-    <ul className="card divide-y divide-zinc-800">
-      {sales.map((s) => {
-        const ended = new Date(s.ends_at).getTime() < Date.now();
-        return (
-          <li key={s.id}>
-            <button
-              type="button"
-              onClick={() => onOpen(s.id)}
-              className="w-full px-3 py-2 flex items-center gap-3 text-sm text-left hover:bg-zinc-800 active:bg-zinc-800"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-pink-200">
-                  {s.title ?? s.shop}
-                  {ended && (
-                    <span className="ml-2 text-xs text-pink-500">(ended)</span>
-                  )}
-                </div>
-                <div className="text-xs text-pink-400">{s.shop}</div>
-                {/* The day the sale opens — one date, never a range. */}
-                <div className="text-xs text-pink-400">
-                  {saleDayLabel(s.starts_at)}
-                </div>
-                {s.notes && (
-                  <div className="text-xs text-pink-500 truncate">
-                    {s.notes}
-                  </div>
-                )}
-                {/* Same bell as the calendar rows — a sale found by
-                    search or filter can be switched on without having to
-                    go find the day it sits on. */}
-                <div className="mt-1">
-                  <NotifyToggle target={flashSaleTargetFor(s)} />
-                </div>
-                {/* Outcome chips so she can see/mark whether she
-                    bought from this sale, right from the results. */}
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {STATUS_OPTIONS.map((opt) => {
-                    const active = s.status === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSetStatus(s.id, active ? null : opt.value);
-                        }}
-                        aria-pressed={active}
-                        className={[
-                          "px-2 py-0.5 text-xs border",
-                          active
-                            ? "bg-pink-500 text-black border-pink-400"
-                            : "bg-zinc-900 text-pink-300 border-zinc-700 hover:bg-zinc-800",
-                        ].join(" ")}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 /**
  * Where should tapping a calendar event take the user?
  *  - releases / preorders / ships / deliveries → the edition detail page,
@@ -294,8 +169,23 @@ function eventDetailHref(ev: CalendarEvent): string | null {
   }
 }
 
+/** A calendar event's kind in words, for lines that aren't flash sales. */
+const KIND_WORD: Record<CalendarEvent["type"], string> = {
+  release: "Release",
+  ship: "Ships",
+  deliver: "Delivery",
+  preorder_open: "Pre-order opens",
+  preorder_close: "Pre-order closes",
+  flash_sale: "Flash sale",
+  publisher_sale_start: "Publisher sale starts",
+  publisher_sale_end: "Publisher sale ends",
+};
+
+function eventKey(ev: CalendarEvent, i: number): string {
+  return `${ev.type}-${ev.flash_sale_id ?? ev.publisher_sale_event_id ?? ev.library_entry_id ?? ev.order_id ?? ev.edition_id ?? i}`;
+}
+
 export function Home() {
-  const navigate = useNavigate();
   const [currentMonth, setCurrentMonth] = useState<Date>(() =>
     startOfMonth(new Date()),
   );
@@ -411,8 +301,7 @@ export function Home() {
   // Which control owns the results panel right now.
   // Janelle, Dec 14: "When in select one it only gives current and future, I
   // want to see past too." Picking shops in Filter shops also lists every sale
-  // from those shops, past and upcoming, in the results panel; the calendar
-  // alone only ever showed the month on screen.
+  // from those shops, past and upcoming.
   const resultsMode: "search" | "filter" | "shops" | null =
     trimmedQuery !== ""
       ? "search"
@@ -693,7 +582,16 @@ export function Home() {
     return () => setSelectedDay(null);
   }, [selectedDate, setSelectedDay]);
 
-  const grid = useMemo(() => buildGrid(currentMonth), [currentMonth]);
+  // Whole weeks only, and no trailing week that holds none of this month.
+  const grid = useMemo(() => {
+    const all = buildGrid(currentMonth);
+    const weeks = [];
+    for (let i = 0; i < all.length; i += 7) {
+      const wk = all.slice(i, i + 7);
+      if (wk.some((d) => d.getMonth() === currentMonth.getMonth())) weeks.push(...wk);
+    }
+    return weeks;
+  }, [currentMonth]);
   const monthLabel = currentMonth.toLocaleDateString(undefined, {
     month: "long",
     year: "numeric",
@@ -701,6 +599,78 @@ export function Home() {
   const today = new Date();
   const selectedKey = isoDate(selectedDate);
   const selectedEvents = eventsByDay.get(selectedKey) ?? [];
+
+  // The line she tapped, open in the panel: a sale from the search/status
+  // log, or an event from the day's log.
+  const [sheet, setSheet] = useState<
+    { kind: "sale"; id: string } | { kind: "event"; key: string } | null
+  >(null);
+  const sheetEvent =
+    sheet?.kind === "event"
+      ? selectedEvents.find((ev, i) => eventKey(ev, i) === sheet.key) ?? null
+      : null;
+  const sheetSale =
+    sheet?.kind === "sale" ? allSales?.find((s) => s.id === sheet.id) ?? null : null;
+  const sheetItem: SheetItem | null = sheetSale
+    ? {
+        title: sheetSale.title ?? sheetSale.shop,
+        shop: sheetSale.shop,
+        day: dayName(isoDate(new Date(sheetSale.starts_at))),
+        url: sheetSale.url ?? null,
+        notes: sheetSale.notes ?? null,
+        notify: flashSaleTargetFor(sheetSale),
+        status: sheetSale.status,
+        href: `/flash-sales?id=${sheetSale.id}`,
+        hrefLabel: "Open in Flash sales",
+      }
+    : sheetEvent
+      ? {
+          title: sheetEvent.title,
+          shop: sheetEvent.shop ?? null,
+          day: dayName(sheetEvent.date),
+          kind: sheetEvent.type === "flash_sale" ? undefined : KIND_WORD[sheetEvent.type],
+          url: sheetEvent.url ?? null,
+          notes: sheetEvent.notes ?? null,
+          notify: calendarEventTarget(sheetEvent),
+          status: sheetEvent.type === "flash_sale" && sheetEvent.flash_sale_id ? sheetEvent.status ?? null : undefined,
+          href: eventDetailHref(sheetEvent),
+          hrefLabel: sheetEvent.type === "flash_sale" ? "Open in Flash sales" : "Open",
+        }
+      : null;
+
+  // Keep the cached sales list in step when a sale is marked from the day's
+  // panel, so the search/status log shows the same answer.
+  function setSearchResultStatusLocal(id: string, next: FlashSaleStatus | null) {
+    setAllSales((rows) =>
+      rows ? rows.map((s) => (s.id === id ? { ...s, status: next } : s)) : rows,
+    );
+  }
+
+  // The search or status results, as one or two logs.
+  const resultLogs: Array<{ title: string; rows: FlashSale[]; empty: string; clear: boolean }> =
+    resultsMode === "search"
+      ? searchResults === null
+        ? []
+        : [{ title: `"${trimmedQuery}"`, rows: searchResults, empty: `No flash sales match "${trimmedQuery}".`, clear: true }]
+      : resultsMode === "filter"
+        ? preorderSections !== null
+          ? [
+              { title: "Pre-orders still open", rows: preorderSections.upcoming, empty: "No pre-orders still open.", clear: true },
+              { title: "Pre-orders closed", rows: preorderSections.past, empty: "No closed pre-orders.", clear: false },
+            ]
+          : filterResults === null
+            ? []
+            : [{ title: activeFilterLabel, rows: filterResults, empty: `No flash sales marked "${activeFilterLabel}".`, clear: true }]
+        : resultsMode === "shops"
+          ? shopResults === null
+            ? []
+            : [{
+                title: Array.from(activeShops ?? []).map((k) => (k === UNKNOWN_SHOP ? "Other" : k)).join(", "),
+                rows: shopResults,
+                empty: "No sales from this shop yet.",
+                clear: true,
+              }]
+          : [];
 
   return (
     <div>
@@ -743,46 +713,34 @@ export function Home() {
         </div>
       )}
 
-      {/* Shop filter — collapsed by default into a tiny disclosure. The
-          per-shop chip strip used to live here always-on, but with a
-          dozen shops it cluttered the top of the home screen. The
-          chips now hide behind a "Filter shops" toggle; open state is
-          local DOM (<details>) so we don't need extra React state. The
-          summary shows "(N/M)" when a filter is active so the user can
-          tell at a glance whether something's hidden. */}
+      {/* Shop filter — tucked behind one button so a dozen shops don't
+          crowd the top of the screen. */}
       {shops.length > 0 && (
         <details
-          className="mb-3 group"
+          className="group mb-3"
           onToggle={(e) => {
             if ((e.currentTarget as HTMLDetailsElement).open) void ensureSalesLoaded();
           }}
         >
-          <summary className="list-none [&::-webkit-details-marker]:hidden inline-flex items-center gap-1.5 cursor-pointer text-xs px-2 py-0.5 border border-zinc-700 bg-zinc-900 text-pink-300 hover:bg-zinc-800 select-none">
-            <span
-              aria-hidden
-              className="inline-block transition-transform group-open:rotate-90"
-            >
-              ›
-            </span>
-            <span>
-              Filter shops
-              {activeShops !== null && (
-                <span className="text-pink-200">
-                  {" "}
-                  ({activeShops.size}/{shops.length})
-                </span>
-              )}
-            </span>
+          <summary className={`${BTN_SECONDARY} h-10 cursor-pointer list-none px-3 text-sm [&::-webkit-details-marker]:hidden`}>
+            <span aria-hidden className="inline-block transition-transform group-open:rotate-90">▶</span>
+            Filter shops
+            {activeShops !== null && (
+              <span className="text-ink-3">
+                {" "}
+                ({activeShops.size}/{shops.length})
+              </span>
+            )}
           </summary>
-          <div className="flex flex-wrap gap-1 mt-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button
+              type="button"
               onClick={() => setActiveShops(null)}
-              className={[
-                "text-xs px-2 py-0.5 border",
+              className={
                 activeShops === null
-                  ? "border-pink-400 bg-pink-500 text-black"
-                  : "border-zinc-700 bg-zinc-900 text-pink-300 hover:bg-zinc-800",
-              ].join(" ")}
+                  ? `${BTN_PRIMARY} h-9 px-3 text-sm`
+                  : `${BTN_SECONDARY} h-9 px-3 text-sm`
+              }
             >
               All shops
             </button>
@@ -792,20 +750,11 @@ export function Home() {
               return (
                 <button
                   key={key}
+                  type="button"
                   onClick={() => toggleShop(key)}
-                  className={[
-                    "text-xs px-2 py-0.5 border flex items-center gap-1.5",
-                    on
-                      ? `${c.chip} border-transparent`
-                      : "bg-zinc-900 text-pink-500 border-zinc-700 hover:bg-zinc-800",
-                  ].join(" ")}
+                  className={`${BTN_SECONDARY} h-9 px-3 text-sm ${on ? "!border-pink-400 ring-2 ring-pink-400/60" : ""}`}
                 >
-                  <span
-                    className={[
-                      "inline-block w-2 h-2 rounded-full",
-                      on ? c.dot : "bg-zinc-600",
-                    ].join(" ")}
-                  />
+                  <span className={`inline-block h-2.5 w-2.5 rounded-full ${on ? c.dot : "bg-zinc-600"}`} />
                   {key === UNKNOWN_SHOP ? "Other" : key}
                 </button>
               );
@@ -814,125 +763,59 @@ export function Home() {
         </details>
       )}
 
-      {/* Search + status + sort, on one line directly above the grid.
-
-          The publisher-sale, AI-screenshot and QR/ISBN quick-adds that
-          used to sit here were removed — Janelle never used any of the
-          three, and they cost two wrapped rows of vertical space that
-          pushed the calendar below the fold. Nothing here got smaller;
-          there is simply less of it. */}
-      <div className="flex items-center gap-2 mb-3">
-        {/* Quick flash-sale search — sits right beside the QR/ISBN scan
-            button. Results filter LIVE as she types (shop or title); there
-            is no button to push. Matches populate below the calendar, in
-            the same spot a tapped day's events would. */}
+      {/* Search + status + sort, on one line directly above the grid. */}
+      <div className="mb-3 flex items-center gap-2">
         <input
           type="search"
           value={searchQuery}
           onFocus={() => void ensureSalesLoaded()}
           onChange={(e) => {
             void ensureSalesLoaded();
-            // Last-one-wins: typing takes the results panel back from the
-            // status filter.
             if (e.target.value.trim() !== "") setStatusFilter(null);
             setSearchQuery(e.target.value);
           }}
           enterKeyHint="search"
           onKeyDown={(e) => {
-            // Results filter live, so the Android keyboard's Search/enter
-            // key has nothing to submit — pressing it just blurs the field
-            // so the on-screen keyboard drops away without a Back tap.
             if (e.key === "Enter") {
               e.preventDefault();
               e.currentTarget.blur();
             }
           }}
-          placeholder="🔍 Search sales…"
+          placeholder="Search sales"
           aria-label="Search flash sales by shop or title"
-          className="flex-1 min-w-0 border border-zinc-700 bg-zinc-900 text-pink-100 placeholder:text-pink-500/60 px-2 py-1 text-sm focus:outline focus:outline-2 focus:outline-pink-400 focus:-outline-offset-1"
+          className={`${FIELD} h-11 min-w-0 flex-1`}
         />
-        {/* Status filter — inline with the search box, above the calendar.
-            Native <select> so it gets the OS picker on her phone. Applies
-            immediately on change; there is no Apply button. The option
-            values are the raw DB values, never the labels. */}
         <select
           value={statusFilter ?? ""}
           onFocus={() => void ensureSalesLoaded()}
           onChange={(e) => onStatusFilterChange(e.target.value)}
           aria-label="Filter flash sales by status"
-          className="shrink-0 border border-zinc-700 bg-zinc-900 text-pink-100 px-2 py-1 text-sm focus:outline focus:outline-2 focus:outline-pink-400 focus:-outline-offset-1"
+          className={`${FIELD} h-11 w-[7.75rem] shrink-0 px-2`}
         >
-          <option value="">🏷️ Status…</option>
+          <option value="">Status</option>
           {STATUS_FILTER_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>
           ))}
         </select>
-        {/* Sort-direction toggle. Keyed on `starts_at`. Applies to whatever
-            is in the results panel, and — for the pre-order split — within
-            each of the Upcoming / Past sections independently. */}
         <button
           type="button"
           onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-          aria-label={
-            sortDir === "asc"
-              ? "Sorted oldest to newest by start date. Switch to newest first."
-              : "Sorted newest to oldest by start date. Switch to oldest first."
-          }
-          title={
-            sortDir === "asc" ? "Oldest → Newest" : "Newest → Oldest"
-          }
-          className="shrink-0 border border-zinc-700 bg-zinc-900 text-pink-300 px-2 py-1 text-sm hover:bg-zinc-800 flex items-center gap-1"
+          aria-label={sortDir === "asc" ? "Oldest first. Switch to newest first." : "Newest first. Switch to oldest first."}
+          className={`${BTN_SECONDARY} h-11 w-11 shrink-0 text-lg`}
+          title={sortDir === "asc" ? "Oldest first" : "Newest first"}
         >
-          <span aria-hidden>⇅</span>
-          <span className="text-xs">
-            {sortDir === "asc" ? "Oldest" : "Newest"}
-          </span>
+          <span aria-hidden>{sortDir === "asc" ? "↑" : "↓"}</span>
         </button>
       </div>
-      {/* Month grid.
 
-          Swipe left / right anywhere on the grid to change month. This
-          is safe for vertical scrolling for two reasons:
-
-          1. `touchAction: "pan-y"` tells the browser it still owns
-             vertical panning here. We never call preventDefault, so a
-             scroll is a scroll — the browser handles it natively and
-             this code never enters the picture.
-          2. A gesture only counts as a month change if it travelled
-             more than 50px horizontally AND at least 1.5× further
-             horizontally than vertically. A diagonal thumb-flick while
-             scrolling fails that test and is ignored.
-
-          Only the calendar listens, so the rest of the page — the day
-          detail below, the search results above — scrolls exactly as
-          it did before.
-
-          The month name and the two arrows live INSIDE this card now,
-          in a strip above the weekday row. They used to sit on their
-          own line above the calendar; folding them in removes that
-          line entirely without shrinking anything, which is the whole
-          point — the grid starts higher on the screen. */}
-      <div
-        className="card"
-        style={{ touchAction: "pan-y" }}
-        onTouchStart={onGridTouchStart}
-        onTouchEnd={onGridTouchEnd}
-        onTouchCancel={() => {
-          swipeStartRef.current = null;
-        }}
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-1 py-1">
-          <button
-            type="button"
-            onClick={() => setCurrentMonth((m) => addMonths(m, -1))}
-            aria-label="Previous month"
-            title="Previous month"
-            className="w-14 h-11 shrink-0 flex items-center justify-center text-pink-300 text-2xl leading-none hover:bg-zinc-800 active:bg-pink-500 active:text-black"
-          >
-            <span aria-hidden>◀</span>
-          </button>
+      {/* The month. Each day is its own box with its date in the corner and
+          a thin bar per shop along the bottom. Swipe left / right to change
+          month; tap the month's name to jump back to today. */}
+      <Card
+        className="overflow-hidden"
+        title={
           <button
             type="button"
             onClick={() => {
@@ -941,396 +824,189 @@ export function Home() {
               selectDay(now);
             }}
             title="Jump back to today"
-            className="min-w-0 truncate text-base font-semibold text-pink-200 hover:text-pink-100"
+            className="w-full text-center"
           >
             {monthLabel}
           </button>
-          <button
-            type="button"
-            onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-            aria-label="Next month"
-            title="Next month"
-            className="w-14 h-11 shrink-0 flex items-center justify-center text-pink-300 text-2xl leading-none hover:bg-zinc-800 active:bg-pink-500 active:text-black"
-          >
-            <span aria-hidden>▶</span>
-          </button>
-        </div>
-        <div className="grid grid-cols-7">
-        {WEEKDAYS.map((d) => (
-          <div
-            key={d}
-            className="border-b border-zinc-800 px-2 py-1 text-xs text-pink-400 uppercase tracking-wide"
-          >
-            {d}
-          </div>
-        ))}
-        {grid.map((d) => {
-          const inMonth = d.getMonth() === currentMonth.getMonth();
-          const isToday = sameDay(d, today);
-          const isSelected = sameDay(d, selectedDate);
-          const dayEvents = eventsByDay.get(isoDate(d)) ?? [];
-
-          const dayShops = Array.from(
-            new Set(dayEvents.map((ev) => shopKey(ev.shop))),
-          );
-
-          return (
+        }
+        actions={null}
+      >
+        <div
+          style={{ touchAction: "pan-y" }}
+          onTouchStart={onGridTouchStart}
+          onTouchEnd={onGridTouchEnd}
+          onTouchCancel={() => {
+            swipeStartRef.current = null;
+          }}
+          className="rounded-b-card bg-[#0f0e12] p-1.5"
+        >
+          <div className="mb-1.5 flex items-center justify-between gap-2">
             <button
-              key={d.toISOString()}
-              onClick={() => {
-                // Ignore the click a swipe leaves behind — she was
-                // changing month, not picking a day.
-                if (swipeConsumedRef.current) return;
-                selectDay(d);
-              }}
-              className={[
-                "min-h-[72px] border-t border-l border-zinc-800 px-2 py-1 text-left flex flex-col",
-                "hover:bg-zinc-800",
-                inMonth ? "bg-zinc-900 text-pink-200" : "bg-black text-pink-500/60",
-                isSelected ? "ring-1 ring-inset ring-pink-400" : "",
-              ].join(" ")}
+              type="button"
+              onClick={() => setCurrentMonth((m) => addMonths(m, -1))}
+              aria-label="Previous month"
+              className={`${BTN_SECONDARY} h-11 w-14 text-xl`}
             >
-              <span
-                className={[
-                  "text-xs",
-                  isToday ? "font-semibold text-pink-300" : "",
-                ].join(" ")}
-              >
-                {d.getDate()}
-              </span>
-              {/* Bottom-anchored stack of full-width shop-color bars. One
-                  thin line per shop with events that day. No counts, no
-                  labels — the lines are the entire signal. */}
-              {dayShops.length > 0 && (
-                <span className="mt-auto -mx-2 flex flex-col gap-0.5 pb-0.5">
-                  {dayShops.slice(0, 5).map((sk) => {
-                    const c = shopColor(sk === UNKNOWN_SHOP ? null : sk);
-                    return (
-                      <span
-                        key={sk}
-                        className={["block h-1 w-full", c.dot].join(" ")}
-                        title={sk === UNKNOWN_SHOP ? "Other" : sk}
-                      />
-                    );
-                  })}
+              <span aria-hidden>◀</span>
+            </button>
+            <div className="grid flex-1 grid-cols-7 text-center">
+              {WEEKDAYS.map((d) => (
+                <span key={d} className="text-xs font-bold text-ink-3">
+                  {d.slice(0, 2)}
                 </span>
-              )}
-            </button>
-          );
-        })}
-        </div>
-      </div>
-
-      {/* Flash-sale results panel — populates below the calendar, in the
-          same place a tapped day's events would. Driven by EITHER the title
-          search or the status dropdown, never both at once (last-one-wins),
-          so `resultsMode` names the single owner. Both paths render through
-          the same <SaleResultsList>, and both include past + upcoming rows
-          on purpose: she looks up old sales to check what she ended up
-          doing about them. */}
-      {resultsMode !== null && (
-        <div className="mt-4">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-semibold text-pink-200">
-              {resultsMode === "shops" ? (
-                <>
-                  {Array.from(activeShops ?? [])
-                    .map((k) => (k === UNKNOWN_SHOP ? "Other" : k))
-                    .join(", ")}
-                  {shopResults && (
-                    <span className="text-pink-500"> ({shopResults.length})</span>
-                  )}
-                  <span className="text-pink-400">
-                    {" "}
-                    · {sortDir === "asc" ? "oldest first" : "newest first"}
-                  </span>
-                </>
-              ) : resultsMode === "search" ? (
-                <>
-                  Search results
-                  <span className="text-pink-400"> for “{trimmedQuery}”</span>
-                  {searchResults && searchResults.length > 0 && (
-                    <span className="text-pink-500">
-                      {" "}
-                      ({searchResults.length})
-                    </span>
-                  )}
-                </>
-              ) : (
-                <>
-                  {activeFilterLabel}
-                  {filterResults && filterResults.length > 0 && (
-                    <span className="text-pink-500">
-                      {" "}
-                      ({filterResults.length})
-                    </span>
-                  )}
-                  <span className="text-pink-400">
-                    {" "}
-                    · {sortDir === "asc" ? "oldest first" : "newest first"}
-                  </span>
-                </>
-              )}
-            </h2>
+              ))}
+            </div>
             <button
-              onClick={() => (resultsMode === "shops" ? setActiveShops(null) : clearResults())}
-              className="text-xs border border-zinc-700 text-pink-300 px-2 py-0.5 hover:bg-zinc-800"
+              type="button"
+              onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
+              aria-label="Next month"
+              className={`${BTN_SECONDARY} h-11 w-14 text-xl`}
             >
-              Clear
+              <span aria-hidden>▶</span>
             </button>
           </div>
-
-          {searchLoading &&
-            searchResults === null &&
-            filterResults === null && (
-              <p className="text-sm text-pink-400">Loading sales…</p>
-            )}
-          {searchError && (
-            <p className="text-sm text-red-300 border border-red-800 bg-red-950/40 p-2">
-              {searchError}
-            </p>
-          )}
-
-          {/* --- Picked shops: every sale from them, past included --- */}
-          {!searchError && resultsMode === "shops" && shopResults && (
-            <SaleResultsList
-              sales={shopResults}
-              onOpen={(id) => navigate(`/flash-sales?id=${id}`)}
-              onSetStatus={(id, next) => void setSearchResultStatus(id, next)}
-            />
-          )}
-
-          {/* --- Title search: single flat list --- */}
-          {!searchError && resultsMode === "search" && (
-            <>
-              {searchResults !== null && searchResults.length === 0 && (
-                <p className="text-sm text-pink-400">
-                  No flash sales match “{trimmedQuery}”.
-                </p>
-              )}
-              {searchResults && searchResults.length > 0 && (
-                <SaleResultsList
-                  sales={searchResults}
-                  onOpen={(id) => navigate(`/flash-sales?id=${id}`)}
-                  onSetStatus={(id, next) =>
-                    void setSearchResultStatus(id, next)
-                  }
-                />
-              )}
-            </>
-          )}
-
-          {/* --- Status filter --- */}
-          {!searchError && resultsMode === "filter" && (
-            <>
-              {filterResults !== null && filterResults.length === 0 && (
-                <p className="text-sm text-pink-400">
-                  No flash sales marked “{activeFilterLabel}”.
-                </p>
-              )}
-
-              {/* Pre-orders get the Upcoming / Past split; every other
-                  filter (All / Purchased / No Buy) gets one flat list. */}
-              {preorderSections !== null ? (
-                <div className="space-y-4">
-                  <section>
-                    <h3 className="text-xs uppercase tracking-wide text-pink-400 mb-1">
-                      Upcoming
-                      <span className="text-pink-500">
-                        {" "}
-                        ({preorderSections.upcoming.length})
-                      </span>
-                    </h3>
-                    {preorderSections.upcoming.length === 0 ? (
-                      <p className="text-sm text-pink-400">
-                        No pre-orders still open.
-                      </p>
-                    ) : (
-                      <SaleResultsList
-                        sales={preorderSections.upcoming}
-                        onOpen={(id) => navigate(`/flash-sales?id=${id}`)}
-                        onSetStatus={(id, next) =>
-                          void setSearchResultStatus(id, next)
-                        }
-                      />
-                    )}
-                  </section>
-                  <section>
-                    <h3 className="text-xs uppercase tracking-wide text-pink-400 mb-1">
-                      Past
-                      <span className="text-pink-500">
-                        {" "}
-                        ({preorderSections.past.length})
-                      </span>
-                    </h3>
-                    {preorderSections.past.length === 0 ? (
-                      <p className="text-sm text-pink-400">
-                        No closed pre-orders.
-                      </p>
-                    ) : (
-                      <SaleResultsList
-                        sales={preorderSections.past}
-                        onOpen={(id) => navigate(`/flash-sales?id=${id}`)}
-                        onSetStatus={(id, next) =>
-                          void setSearchResultStatus(id, next)
-                        }
-                      />
-                    )}
-                  </section>
-                </div>
-              ) : (
-                filterResults &&
-                filterResults.length > 0 && (
-                  <SaleResultsList
-                    sales={filterResults}
-                    onOpen={(id) => navigate(`/flash-sales?id=${id}`)}
-                    onSetStatus={(id, next) =>
-                      void setSearchResultStatus(id, next)
-                    }
-                  />
-                )
-              )}
-            </>
-          )}
-        </div>
-      )}      {/* Day detail */}
-      <div ref={dayDetailRef} className="mt-4 scroll-mt-2">
-        <h2 className="text-sm font-semibold mb-2 text-pink-200">
-          {selectedDate.toLocaleDateString(undefined, {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          })}
-        </h2>
-
-        {loading && <p className="text-sm text-pink-400">Loading events…</p>}
-        {error && (
-          <p className="text-sm text-red-300 border border-red-800 bg-red-950/40 p-2">
-            {error}
-          </p>
-        )}
-        {!loading && !error && selectedEvents.length === 0 && (
-          <p className="text-sm text-pink-400">No events on this day.</p>
-        )}
-        {selectedEvents.length > 0 && (
-          <ul className="card divide-y divide-zinc-800">
-            {selectedEvents.map((ev, i) => {
-              const target = eventDetailHref(ev);
-              const Tag = target ? "button" : "div";
+          <div className="grid grid-cols-7 gap-1">
+            {grid.map((d) => {
+              const inMonth = d.getMonth() === currentMonth.getMonth();
+              const isToday = sameDay(d, today);
+              const isSelected = sameDay(d, selectedDate);
+              const dayEvents = eventsByDay.get(isoDate(d)) ?? [];
+              const dayShops = Array.from(new Set(dayEvents.map((ev) => shopKey(ev.shop))));
+              if (!inMonth) return <span key={d.toISOString()} aria-hidden className="min-h-[52px]" />;
               return (
-                <li
-                  key={`${ev.type}-${ev.flash_sale_id ?? ev.publisher_sale_event_id ?? ev.library_entry_id ?? ev.order_id ?? ev.edition_id ?? i}`}
+                <button
+                  key={d.toISOString()}
+                  type="button"
+                  onClick={() => {
+                    if (swipeConsumedRef.current) return;
+                    selectDay(d);
+                  }}
+                  aria-label={`${d.toDateString()}${dayEvents.length ? `, ${dayEvents.length} events` : ""}`}
+                  aria-pressed={isSelected}
+                  className={[
+                    "relative flex min-h-[52px] flex-col overflow-hidden rounded-md border bg-card text-left shadow-tile transition-shadow active:shadow-press",
+                    isSelected ? "border-pink-400 ring-2 ring-pink-400" : "border-card-edge",
+                  ].join(" ")}
                 >
-                  {/* Row layout mirrored EXACTLY from FlashSales.tsx so a
-                      day-detail row reads identically to a flash-sale row:
-                      bold title on top, then a flex-wrap meta line with
-                      shop and the date/time (range when we have one,
-                      otherwise the single `at` timestamp), then a notes
-                      line. No event-type label, no "Other" placeholder,
-                      no chevron — just title, shop, time, notes. */}
-                  <Tag
-                    onClick={target ? () => navigate(target) : undefined}
-                    type={target ? "button" : undefined}
+                  <span
                     className={[
-                      "w-full px-3 py-2 flex items-center gap-3 text-sm text-left",
-                      target ? "hover:bg-zinc-800 active:bg-zinc-800" : "",
+                      "m-1 inline-flex h-6 min-w-6 items-center justify-center self-start rounded px-1 text-xs font-bold",
+                      isToday ? "bg-pink-500 text-black" : "text-ink-2",
                     ].join(" ")}
                   >
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium text-pink-200">
-                        {ev.title}
-                      </div>
-                      {/* Each meta element on its own line so the row
-                          looks identical to the FlashSales list row even
-                          when the strings are short enough to fit on one
-                          line. (We were getting `Grim Gates  May 4 at
-                          12:00 AM` collapsed onto one line because the
-                          old flex-wrap container only wrapped on
-                          overflow.) */}
-                      {ev.shop && (
-                        <div className="text-xs text-pink-400">{ev.shop}</div>
-                      )}
-                      {/* Just the calendar day this row sits on. A sale
-                          running three weeks is emitted once per day it
-                          covers, each carrying its own `ev.date`, so this
-                          always reads as the day you actually tapped —
-                          not a start → end window and not a time. */}
-                      <div className="text-xs text-pink-400">
-                        {formatCalendarDay(ev.date)}
-                      </div>
-                      {ev.url && (
-                        <div className="text-xs">
-                          <a
-                            href={ev.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-pink-300 underline"
-                          >
-                            link
-                          </a>
-                        </div>
-                      )}
-                      {ev.notes && (
-                        <div className="text-xs text-pink-500 truncate">
-                          {ev.notes}
-                        </div>
-                      )}
-                      {/* Inline outcome chips on flash_sale rows so
-                          Janelle can mark Purchased / No buy / Pre-order
-                          right from the calendar without bouncing to the
-                          FlashSales tab. Tapping the active chip again
-                          clears it back to "not yet decided". Chip
-                          clicks stopPropagation so they don't trigger
-                          the row's navigate-to-FlashSales behavior. We
-                          only render for `flash_sale` rows that carry a
-                          `flash_sale_id`; without an id we can't PATCH. */}
-                      {/* "Notify me about this" — on every event row,
-                          whatever its type. One tap = one phone banner at
-                          8 AM Pacific on the day the event lands. The
-                          button renders the date it will fire so she can
-                          see what she's getting before she taps. */}
-                      <div className="mt-1">
-                        <NotifyToggle target={calendarEventTarget(ev)} />
-                      </div>
-                      {ev.type === "flash_sale" && ev.flash_sale_id && (
-                        <div className="mt-1 flex flex-wrap gap-1.5">
-                          {STATUS_OPTIONS.map((opt) => {
-                            const active = ev.status === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void setFlashSaleStatus(
-                                    ev.flash_sale_id!,
-                                    active ? null : opt.value,
-                                  );
-                                }}
-                                aria-pressed={active}
-                                className={[
-                                  "px-2 py-0.5 text-xs border",
-                                  active
-                                    ? "bg-pink-500 text-black border-pink-400"
-                                    : "bg-zinc-900 text-pink-300 border-zinc-700 hover:bg-zinc-800",
-                                ].join(" ")}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </Tag>
-                </li>
+                    {d.getDate()}
+                  </span>
+                  {dayShops.length > 0 && (
+                    <span className="mt-auto flex flex-col gap-0.5">
+                      {dayShops.slice(0, 4).map((sk) => (
+                        <span
+                          key={sk}
+                          className={`block h-1.5 w-full ${shopColor(sk === UNKNOWN_SHOP ? null : sk).dot}`}
+                          title={sk === UNKNOWN_SHOP ? "Other" : sk}
+                        />
+                      ))}
+                    </span>
+                  )}
+                </button>
               );
             })}
-          </ul>
-        )}
+          </div>
+        </div>
+      </Card>
+
+      {/* Search or status results: the same log as every other list. */}
+      {resultsMode !== null && (
+        <div className="mt-4 space-y-4">
+          {searchLoading && searchResults === null && filterResults === null && (
+            <p className="text-base text-ink-2">Loading sales…</p>
+          )}
+          {searchError && (
+            <p className="rounded-lg border border-red-700 bg-red-950/60 p-3 text-base text-red-200">{searchError}</p>
+          )}
+          {!searchError &&
+            resultLogs.map((log) => (
+              <LogCard
+                key={log.title}
+                title={
+                  <>
+                    {log.title} <span className="font-normal text-ink-3">{log.rows.length}</span>
+                  </>
+                }
+                actions={
+                  log.clear ? (
+                    <button
+                      type="button"
+                      onClick={() => (resultsMode === "shops" ? setActiveShops(null) : clearResults())}
+                      className={`${BTN_SECONDARY} h-9 px-3 text-sm`}
+                    >
+                      Clear
+                    </button>
+                  ) : null
+                }
+              >
+                {log.rows.length === 0 ? (
+                  <p className="px-4 py-4 text-base text-ink-2">{log.empty}</p>
+                ) : (
+                  <LogFolds
+                    rows={log.rows}
+                    dayOf={(s) => isoDate(new Date(s.starts_at))}
+                    today={isoDate(today)}
+                    newestFirst={sortDir === "desc"}
+                    row={(s, odd) => (
+                      <LogRow
+                        odd={odd}
+                        left={s.shop}
+                        title={s.title ?? s.shop}
+                        chip={s.status ? <StatusPill status={s.status} /> : null}
+                        muted={new Date(s.ends_at).getTime() < Date.now()}
+                        onOpen={() => setSheet({ kind: "sale", id: s.id })}
+                      />
+                    )}
+                  />
+                )}
+              </LogCard>
+            ))}
+        </div>
+      )}
+
+      {/* The tapped day's log, right under the month. */}
+      <div ref={dayDetailRef} className="mt-4 scroll-mt-2">
+        <LogCard title={dayName(selectedKey)}>
+          {loading && <p className="px-4 py-4 text-base text-ink-2">Loading…</p>}
+          {error && <p className="m-3 rounded-lg border border-red-700 bg-red-950/60 p-3 text-base text-red-200">{error}</p>}
+          {!loading && !error && selectedEvents.length === 0 && (
+            <p className="px-4 py-4 text-base text-ink-2">Nothing on this day.</p>
+          )}
+          {selectedEvents.length > 0 && (
+            <ul>
+              {selectedEvents.map((ev, i) => (
+                <li key={eventKey(ev, i)}>
+                  <LogRow
+                    odd={false}
+                    left={ev.shop ?? KIND_WORD[ev.type]}
+                    under={ev.type === "flash_sale" ? undefined : KIND_WORD[ev.type]}
+                    title={ev.title}
+                    chip={ev.status ? <StatusPill status={ev.status} /> : null}
+                    onOpen={() => setSheet({ kind: "event", key: eventKey(ev, i) })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </LogCard>
       </div>
+
+      <ItemSheet
+        item={sheetItem}
+        onClose={() => setSheet(null)}
+        onStatus={(next) => {
+          if (sheet?.kind === "sale") void setSearchResultStatus(sheet.id, next);
+          else if (sheetEvent?.flash_sale_id) {
+            void setFlashSaleStatus(sheetEvent.flash_sale_id, next);
+            if (allSales) void setSearchResultStatusLocal(sheetEvent.flash_sale_id, next);
+          }
+        }}
+      />
     </div>
   );
 }

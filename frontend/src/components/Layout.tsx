@@ -5,10 +5,10 @@ import { SelectedDayContext } from "../lib/selectedDayContext";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
-    "px-2 py-1 text-xs sm:text-sm whitespace-nowrap",
+    "flex h-10 items-center whitespace-nowrap rounded-lg px-2.5 text-sm font-bold transition-[box-shadow,background-color]",
     isActive
-      ? "border-b-2 border-pink-400 text-pink-200"
-      : "border-b-2 border-transparent text-pink-500 hover:text-pink-300",
+      ? "bg-pink-500 text-black shadow-primary"
+      : "text-ink-2 hover:bg-white/5",
   ].join(" ");
 
 export function Layout() {
@@ -39,7 +39,7 @@ export function Layout() {
   // holiday overlay (z-40).
   const { error: alertError, clearError } = useAlerts();
   return (
-    <div className="min-h-screen flex flex-col bg-black">
+    <div className="min-h-screen flex flex-col bg-page">
       {alertError && (
         <div
           role="alert"
@@ -55,7 +55,7 @@ export function Layout() {
           </button>
         </div>
       )}
-      <header className="border-b border-zinc-800 bg-black shadow-[0_2px_12px_rgba(255,255,255,0.06)]">
+      <header className="border-b-[3px] border-pink-500 bg-black shadow-[0_6px_18px_rgba(0,0,0,0.8)]">
         <div className="max-w-5xl mx-auto px-4">
           {/* Top row: centered TomeKeeper wordmark — fiery silvery pink */}
           <div className="flex justify-center pt-3 pb-0.5">
@@ -66,7 +66,7 @@ export function Layout() {
             </span>
           </div>
           {/* Nav: single row directly under the title (no wrap, tight spacing) */}
-          <nav className="flex justify-center items-center gap-0.5 pb-1">
+          <nav className="flex items-center justify-start gap-1 overflow-x-auto pb-2 pt-1 sm:justify-center [scrollbar-width:none]">
             <NavLink to="/" end className={navLinkClass}>
               Home
             </NavLink>

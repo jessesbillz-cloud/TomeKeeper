@@ -12,18 +12,21 @@ body,
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #000;
-  color: rgb(251 207 232); /* pink-200 */
+  background-color: #0b0a0d; /* page */
+  color: #fbcfe8; /* ink-2 */
 }
 
 /* A reusable card surface: dark panel with a soft white halo so it
    feels lifted off the black background. */
 @layer components {
+  /* Screens not yet moved to ui/Card get the same card look. */
   .card {
-    background-color: rgb(24 24 27); /* zinc-900 */
+    background-color: #18171c;
+    border-radius: 14px;
     box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.08),
-      0 6px 22px rgba(255, 255, 255, 0.08);
+      0 0 0 1px #3a3540,
+      0 8px 18px -4px rgba(0, 0, 0, 0.85),
+      0 0 24px rgba(236, 72, 153, 0.07);
   }
 }
 
